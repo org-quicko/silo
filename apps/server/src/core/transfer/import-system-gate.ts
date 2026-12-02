@@ -45,6 +45,7 @@ export class ImportSystemGate {
     SystemCollections.Audit,
     SystemCollections.Plugins,
     SystemCollections.Transfers,
+    SystemCollections.Webhooks,
   ];
 
   private static readonly Catalog: readonly string[] = [

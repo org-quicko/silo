@@ -81,6 +81,8 @@ export class ClaimWords {
     [Claims.KeysRevoke]: 'revoke keys',
     [Claims.KeysExport]: 'export key hashes',
     [Claims.KeysImport]: 'import key hashes',
+    [Claims.WebhooksRead]: 'list webhooks and view delivery logs',
+    [Claims.WebhooksManage]: 'create, configure, trigger, and delete webhooks',
     [Claims.TransferExport]: 'export the instance',
     [Claims.TransferImport]: 'import into the instance',
     [Claims.TransferCopy]: 'copy from another server',
@@ -110,6 +112,7 @@ export class ClaimWords {
     Claims.TrashPurge,
     Claims.TransferImport,
     Claims.TransferCopy,
+    Claims.WebhooksManage,
   ])
 
   /** The fixed claims that have words here, in the order they were written. */

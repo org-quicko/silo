@@ -182,6 +182,23 @@ export class ConfigSupervisor {
       ...next,
       config_path: configPath,
     });
+
+    const restartPending = ConfigSectionSettings.restartPending(
+      section,
+      next,
+      ConfigSupervisor.valuesOf(this.running, section)
+    );
+    await this.service.webhooks.record({
+      event: "settings.config.updated",
+      actor,
+      subjectId: section.table,
+      data: {
+        section: section.table,
+        changed_keys: Object.keys(input).sort(),
+        applied_keys: applied,
+        restart_pending_keys: restartPending,
+      },
+    });
   }
 
   /**

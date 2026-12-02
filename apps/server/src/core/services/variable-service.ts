@@ -110,7 +110,7 @@ export class VariableService {
     if (value !== undefined) VariableService.assertValue(value);
 
     const ids = await this.requireIds(scope);
-    return this.context.withWriteLock(async () => {
+    const created = await this.context.withWriteLock(async () => {
       if (await this.store.find(ids.projectId, name)) {
         throw new ConflictError(
           `variable "${name}" is already declared in project "${scope.project}"`,
@@ -125,6 +125,16 @@ export class VariableService {
       const written = await this.store.create(record);
       return VariableService.view(written, ids.environmentId);
     });
+    await this.context.webhooks.record({
+      event: "variable.created",
+      scope: { project: scope.project },
+      data: {
+        name: created.name,
+        description: created.description,
+        value_set: value !== undefined,
+      },
+    });
+    return created;
   }
 
   /**
@@ -148,7 +158,7 @@ export class VariableService {
     }
 
     const ids = await this.requireIds(scope);
-    return this.context.withWriteLock(async () => {
+    const updated = await this.context.withWriteLock(async () => {
       const stored = await this.require(ids.projectId, scope, name);
       const renameTo = changes.name !== undefined && changes.name !== name ? changes.name : null;
       if (renameTo !== null && (await this.store.find(ids.projectId, renameTo))) {
@@ -163,6 +173,18 @@ export class VariableService {
       });
       return VariableService.view(written, ids.environmentId);
     });
+    await this.context.webhooks.record({
+      event: "variable.updated",
+      scope: { project: scope.project },
+      data: {
+        name: updated.name,
+        change: "declaration",
+        ...(changes.name !== undefined && changes.name !== name
+          ? { from: name, to: changes.name }
+          : {}),
+      },
+    });
+    return updated;
   }
 
   /** Forgets the declaration and every environment's value with it. */
@@ -172,6 +194,11 @@ export class VariableService {
       const stored = await this.require(ids.projectId, scope, name);
       await this.store.delete(stored.entry.id);
     });
+    await this.context.webhooks.record({
+      event: "variable.deleted",
+      scope: { project: scope.project },
+      data: { name },
+    });
   }
 
   /** Sets this environment's value, leaving every other environment's alone. */
@@ -179,7 +206,7 @@ export class VariableService {
     VariableService.assertValue(value);
     const ids = await this.requireIds(scope);
 
-    return this.context.withWriteLock(async () => {
+    const updated = await this.context.withWriteLock(async () => {
       const stored = await this.require(ids.projectId, scope, name);
       const written = await this.store.replace(stored, {
         ...stored.record,
@@ -187,6 +214,12 @@ export class VariableService {
       });
       return VariableService.view(written, ids.environmentId);
     });
+    await this.context.webhooks.record({
+      event: "variable.updated",
+      scope: { project: scope.project, env: scope.env },
+      data: { name: updated.name, change: "value_set" },
+    });
+    return updated;
   }
 
   /**
@@ -200,13 +233,19 @@ export class VariableService {
   async clearValue(scope: Scope, name: string): Promise<VariableView> {
     const ids = await this.requireIds(scope);
 
-    return this.context.withWriteLock(async () => {
+    const updated = await this.context.withWriteLock(async () => {
       const stored = await this.require(ids.projectId, scope, name);
       const values = { ...stored.record.values };
       delete values[ids.environmentId];
       const written = await this.store.replace(stored, { ...stored.record, values });
       return VariableService.view(written, ids.environmentId);
     });
+    await this.context.webhooks.record({
+      event: "variable.updated",
+      scope: { project: scope.project, env: scope.env },
+      data: { name: updated.name, change: "value_cleared" },
+    });
+    return updated;
   }
 
   /**

@@ -175,6 +175,27 @@ export function EnvGeneralPage({
           </SettingsRow>
         </SettingsSection>
 
+        {Claims.has(claims, Claims.WebhooksRead) && (
+          <SettingsSection title="Integrations" hint="Server-wide registry">
+            <SettingsRow
+              label="Webhooks"
+              help={`View or configure webhooks matching ${scope.project}/${scope.env}.`}
+            >
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  router.navigate(
+                    Routes.webhooks(server.id, { project: scope.project, env: scope.env }),
+                  )
+                }
+              >
+                Open webhooks
+              </Button>
+            </SettingsRow>
+          </SettingsSection>
+        )}
+
         <DestructiveSection>
           <DestructiveRow
             title="Delete this environment"

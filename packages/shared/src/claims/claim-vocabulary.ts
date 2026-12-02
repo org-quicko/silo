@@ -130,6 +130,24 @@ export class ClaimVocabulary {
   static readonly ObservabilityRead = "observability:read";
 
   /**
+   * Reading webhook configurations and delivery history (D116).
+   *
+   * Carried by `manage` and `root`. Routes additionally enforce per-webhook
+   * and per-delivery visibility against the caller's content/config claims so
+   * a scoped manager never reads payloads from scopes it cannot reach.
+   */
+  static readonly WebhooksRead = "webhooks:read";
+
+  /**
+   * Creating, editing, deleting, rotating secrets for, and manually triggering
+   * or replaying webhooks (D116).
+   *
+   * Root-only by preset and barred from plugins (`PluginForbiddenClaims`),
+   * matching `settings:configure` and `media:configure`.
+   */
+  static readonly WebhooksManage = "webhooks:manage";
+
+  /**
    * Serving the routes a plugin declared, under `/api/ext/{name}/*` (D36, phase
    * 6).
    *
@@ -182,6 +200,8 @@ export class ClaimVocabulary {
     [ClaimVocabulary.TrashPurge]: true,
     [ClaimVocabulary.AuditRead]: true,
     [ClaimVocabulary.ObservabilityRead]: true,
+    [ClaimVocabulary.WebhooksRead]: true,
+    [ClaimVocabulary.WebhooksManage]: true,
     [ClaimVocabulary.HttpRoute]: true,
   };
 
@@ -225,6 +245,7 @@ export class ClaimVocabulary {
     ClaimVocabulary.PluginsConfigure,
     ClaimVocabulary.MediaConfigure,
     ClaimVocabulary.SettingsConfigure,
+    ClaimVocabulary.WebhooksManage,
     ClaimVocabulary.KeysCreate,
     ClaimVocabulary.KeysRevoke,
     ClaimVocabulary.KeysImport,

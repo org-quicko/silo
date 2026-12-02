@@ -178,13 +178,39 @@ export class TrashService {
     for (const view of chain) {
       await this.replay(view.id, renames.get(view.id), result);
       result.restored.push(view.id);
+      await this.context.webhooks.record({
+        event: "trash.restored",
+        scope: TrashService.scopeOf(view),
+        subjectId: view.id,
+        data: {
+          trash_id: view.id,
+          kind: view.kind,
+          subject_id: view.subject_id,
+          subject_name: view.subject_name,
+          ...(renames.get(view.id) ? { renamed_to: renames.get(view.id) } : {}),
+        },
+      });
     }
     return result;
   }
 
   async purge(id: string): Promise<void> {
     await this.store.receipt(id);
-    await this.context.withWriteLock(() => this.purger.purge(id));
+    const receipt = await this.context.withWriteLock(() => this.purger.purge(id));
+    if (receipt) {
+      await this.context.webhooks.record({
+        event: "trash.purged",
+        scope: TrashService.scopeOf(receipt),
+        subjectId: id,
+        data: {
+          trash_id: id,
+          kind: receipt.kind,
+          subject_id: receipt.subject_id,
+          subject_name: receipt.subject_name,
+          cause: "manual",
+        },
+      });
+    }
   }
 
   /** Empties the trash. Root only, and the route asks for a typed confirmation
@@ -198,8 +224,22 @@ export class TrashService {
       });
       if (items.length === 0) return { purged };
       for (const entry of items) {
-        await this.context.withWriteLock(() => this.purger.purge(entry.id));
+        const receipt = await this.context.withWriteLock(() => this.purger.purge(entry.id));
         purged += 1;
+        if (receipt) {
+          await this.context.webhooks.record({
+            event: "trash.purged",
+            scope: TrashService.scopeOf(receipt),
+            subjectId: entry.id,
+            data: {
+              trash_id: entry.id,
+              kind: receipt.kind,
+              subject_id: receipt.subject_id,
+              subject_name: receipt.subject_name,
+              cause: "empty",
+            },
+          });
+        }
       }
     }
   }
@@ -288,6 +328,18 @@ export class TrashService {
   private static async withCurrentNames(entry: Entry, locator: TrashLocator): Promise<TrashReceipt> {
     const receipt = entry.data as TrashReceipt;
     return { ...receipt, origin: await locator.currentNames(receipt.origin) };
+  }
+
+  private static scopeOf(receipt: TrashReceipt) {
+    const project = receipt.origin.project_name;
+    const env = receipt.origin.env_name;
+    const collection = receipt.origin.collection_name;
+    if (!project) return undefined;
+    return {
+      project,
+      ...(env ? { env } : {}),
+      ...(collection ? { collection } : {}),
+    };
   }
 
   private static matches(receipt: TrashReceipt, query: TrashQuery): boolean {

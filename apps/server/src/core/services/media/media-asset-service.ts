@@ -180,7 +180,7 @@ export class MediaAssetService {
     const blobKey = MediaPaths.blobKey(id);
     const contentType = MimeUtils.lookup(filename);
 
-    return this.context.withWriteLock(async () => {
+    const view = await this.context.withWriteLock(async () => {
       // Bytes first: a blob with no catalog record is an orphan reconcile can
       // adopt or report, whereas a record with no bytes is a broken asset every
       // reader trips over.
@@ -205,6 +205,18 @@ export class MediaAssetService {
         MediaLinks.of(this.context.mediaConfig, this.context.storeRoot, "")
       );
     });
+    await this.context.webhooks.record({
+      event: "media.uploaded",
+      subjectId: view.id,
+      data: {
+        id: view.id,
+        filename: view.filename,
+        folder: view.folder,
+        content_type: view.content_type,
+        size: view.size,
+      },
+    });
+    return view;
   }
 
   /**
@@ -240,7 +252,7 @@ export class MediaAssetService {
     originalName: string,
     fileData: Uint8Array
   ): Promise<MediaAssetView> {
-    return this.context.withWriteLock(async () => {
+    const view = await this.context.withWriteLock(async () => {
       const entry = await this.catalog.asset(id);
       const asset = MediaCatalog.toAsset(entry);
       if (asset.state === "deleting") {
@@ -271,16 +283,28 @@ export class MediaAssetService {
         content_type: contentType,
         hash: crypto.createHash("sha256").update(fileData).digest("hex"),
       };
-      const [view] = await this.usageCounter.withCounts([
+      const [result] = await this.usageCounter.withCounts([
         await this.catalog.putAsset(id, replaced),
       ]);
-      return view;
+      return result;
     });
+    await this.context.webhooks.record({
+      event: "media.replaced",
+      subjectId: view.id,
+      data: {
+        id: view.id,
+        filename: view.filename,
+        folder: view.folder,
+        content_type: view.content_type,
+        size: view.size,
+      },
+    });
+    return view;
   }
 
   /** Rename, move, or retag. None of it touches the blob or any entry. */
   async update(id: string, patch: MediaAssetPatchInput): Promise<MediaAssetView> {
-    return this.context.withWriteLock(async () => {
+    const view = await this.context.withWriteLock(async () => {
       const entry = await this.catalog.asset(id);
       const asset = MediaCatalog.toAsset(entry);
       if (asset.state === "deleting") {
@@ -294,9 +318,21 @@ export class MediaAssetService {
       MediaExtensions.assert(this.context.mediaConfig.extensions, patched.filename);
 
       const updated = await this.catalog.putAsset(id, patched);
-      const [view] = await this.usageCounter.withCounts([updated]);
-      return view;
+      const [result] = await this.usageCounter.withCounts([updated]);
+      return result;
     });
+    await this.context.webhooks.record({
+      event: "media.updated",
+      subjectId: view.id,
+      data: {
+        id: view.id,
+        filename: view.filename,
+        folder: view.folder,
+        content_type: view.content_type,
+        size: view.size,
+      },
+    });
+    return view;
   }
 
   /** Refuses a replacement that would change the file's type. See

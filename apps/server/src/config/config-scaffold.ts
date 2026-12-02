@@ -89,6 +89,15 @@ enabled        = ${config.trash.enabled}   # off makes every delete permanent, a
 retention_days = ${config.trash.retention_days}   # days a deleted item stays restorable; 0 keeps it until purged
 # Trashed content still costs disk: a trashed file keeps its bytes until it is purged.
 
+[webhooks]
+enabled                 = ${config.webhooks.enabled}     # off disables event matching, cron schedules, and outbound deliveries
+allow_private_urls      = ${config.webhooks.allow_private_urls}    # true allows loopback/private/link-local targets (SSRF opt-in for internal networks)
+timeout_ms              = ${config.webhooks.timeout_ms}    # per-attempt HTTP timeout in milliseconds (1000-60000)
+max_attempts            = ${config.webhooks.max_attempts}        # total attempts before a delivery is marked failed (1-20)
+retry_base_seconds      = ${config.webhooks.retry_base_seconds}       # exponential backoff base in seconds
+max_concurrency         = ${config.webhooks.max_concurrency}        # concurrent outbound deliveries server-wide (1-50)
+delivery_retention_days = ${config.webhooks.delivery_retention_days}       # days before completed delivery logs expire (0 = cap-only)
+
 [storage]
 driver = ${s(config.storage.driver)}       # "sqlite" (indexed, fast) | "fs" (plain JSON files, git/rsync friendly) | "postgres"
 path   = ${s(config.storage.path)}  # data dir; the sqlite database lives at <path>/silo.db. With postgres it still holds logs, plugins and fs media.

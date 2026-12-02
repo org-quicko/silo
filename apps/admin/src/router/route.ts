@@ -11,6 +11,9 @@ export type ServerSettingsSection =
   | 'key-new'
   /** One key's label and claims (D63), addressed by its id. */
   | 'key-edit'
+  | 'webhooks'
+  | 'webhook-new'
+  | 'webhook-detail'
   | 'transfer'
   | 'connection'
   | 'appearance'
@@ -41,6 +44,12 @@ export type Route =
       /** Set only by `section: 'key-edit'`, the other page addressed by an
        *  identifier rather than being a singleton. */
       keyId?: string
+      /** Set by `section: 'webhook-detail'`. */
+      webhookId?: string
+      /** Optional scope prefill/filter query params for webhook sections. */
+      project?: string
+      env?: string
+      collection?: string
     }
   | { view: 'project-settings'; serverId: string; project: string; section: ProjectSettingsSection }
   | {

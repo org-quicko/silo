@@ -39,7 +39,35 @@ export class TransferApplier {
     const store = this.context.store as AtomicStorage;
     await this.assertSameDestination(record);
     const appliedAt = new Date();
-    const built = await TransferChangeSet.build(store, record, this.files.lines(record.id), this.files.package(record), appliedAt);
+    const outboxWrite = this.context.webhooks.outboxWriteFor({
+      event: "transfer.applied",
+      timestamp: appliedAt.toISOString(),
+      scope: { project: record.to.project, env: record.to.env },
+      subjectId: record.id,
+      data: {
+        transfer_id: record.id,
+        mode: record.mode,
+        ...(record.review
+          ? {
+              summary: {
+                added: record.review.added,
+                updated: record.review.updated,
+                deleted: record.review.deleted,
+                skipped: record.review.skipped,
+                rejected: record.review.rejected,
+              },
+            }
+          : {}),
+      },
+    });
+    const built = await TransferChangeSet.build(
+      store,
+      record,
+      this.files.lines(record.id),
+      this.files.package(record),
+      appliedAt,
+      outboxWrite ? [outboxWrite] : []
+    );
     await this.assertStillFree(built);
 
     const applying: PreparedTransferRecord = { ...record, blob_intents: built.blobs.map((blob) => blob.key) };
@@ -54,6 +82,7 @@ export class TransferApplier {
       await this.release(applying, caught);
       throw TransferApplier.stale(caught.message);
     }
+    if (outboxWrite) this.context.webhooks.wake();
     return TransferApplier.applied(applying, appliedAt.toISOString());
   }
 

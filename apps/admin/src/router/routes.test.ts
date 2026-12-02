@@ -23,6 +23,9 @@ describe('Routes.parse', () => {
     ['/servers/s1/settings/keys', 'server-settings:keys'],
     ['/servers/s1/settings/keys/new', 'server-settings:key-new'],
     ['/servers/s1/settings/keys/01J0KEYID', 'server-settings:key-edit'],
+    ['/servers/s1/settings/webhooks', 'server-settings:webhooks'],
+    ['/servers/s1/settings/webhooks/new', 'server-settings:webhook-new'],
+    ['/servers/s1/settings/webhooks/01J0HOOKID', 'server-settings:webhook-detail'],
     ['/servers/s1/settings/transfer', 'server-settings:transfer'],
     ['/servers/s1/settings/connection', 'server-settings:connection'],
     ['/servers/s1/settings/appearance', 'server-settings:appearance'],
@@ -77,6 +80,34 @@ describe('Routes.parse', () => {
   test('scope ids are decoded, and list query params survive', () => {
     const route = Routes.parse('/servers/s1/projects/a%20cme/environments/prod/collections/posts?page=3&q=hi')
     expect(route).toMatchObject({ view: 'entries', project: 'a cme', query: { page: 3, q: 'hi' } })
+  })
+
+  test('webhook routes round-trip scope filters and ids', () => {
+    const listUrl = Routes.webhooks('s1', { project: 'acme', env: 'prod' })
+    expect(listUrl).toBe('/servers/s1/settings/webhooks?project=acme&env=prod')
+    expect(Routes.parse(listUrl)).toEqual({
+      view: 'server-settings',
+      serverId: 's1',
+      section: 'webhooks',
+      project: 'acme',
+      env: 'prod',
+    })
+
+    const newUrl = Routes.webhookNew('s1', { project: 'acme' })
+    expect(Routes.parse(newUrl)).toEqual({
+      view: 'server-settings',
+      serverId: 's1',
+      section: 'webhook-new',
+      project: 'acme',
+    })
+
+    const detailUrl = Routes.webhook('s1', 'wh_123')
+    expect(Routes.parse(detailUrl)).toEqual({
+      view: 'server-settings',
+      serverId: 's1',
+      section: 'webhook-detail',
+      webhookId: 'wh_123',
+    })
   })
 })
 

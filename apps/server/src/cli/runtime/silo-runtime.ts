@@ -307,6 +307,7 @@ export class SiloRuntime {
       transfer: config.transfer,
       // How long a delete stays recoverable (D113).
       trash: config.trash,
+      webhooks: config.webhooks,
       scan: {
         visitLimit: config.search.scan_limit,
         timeBudgetMs: config.search.scan_time_budget_ms,

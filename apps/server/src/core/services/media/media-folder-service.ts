@@ -40,11 +40,18 @@ export class MediaFolderService {
   async create(folderPath: unknown): Promise<string> {
     const normalized = MediaFolderService.require(folderPath);
 
-    return this.context.withWriteLock(async () => {
-      if (await this.catalog.folder(normalized)) return normalized;
+    const created = await this.context.withWriteLock(async () => {
+      if (await this.catalog.folder(normalized)) return false;
       await this.catalog.putFolder(normalized);
-      return normalized;
+      return true;
     });
+    if (created) {
+      await this.context.webhooks.record({
+        event: "media.folder.created",
+        data: { folder: normalized },
+      });
+    }
+    return normalized;
   }
 
   /**
@@ -64,12 +71,20 @@ export class MediaFolderService {
   async delete(folderPath: unknown): Promise<void> {
     const normalized = MediaFolderService.require(folderPath);
 
-    await this.context.withWriteLock(async () => {
+    const removed = await this.context.withWriteLock(async () => {
       await this.requireEmpty(normalized);
-      for (const entry of await this.recordsWithin(normalized)) {
+      const records = await this.recordsWithin(normalized);
+      for (const entry of records) {
         await this.catalog.deleteFolder(entry.id);
       }
+      return records.length;
     });
+    if (removed > 0) {
+      await this.context.webhooks.record({
+        event: "media.folder.deleted",
+        data: { folder: normalized, permanent: true, recursive: false, folders_deleted: removed },
+      });
+    }
   }
 
   /** Refuses while any asset names the folder or one beneath it. Callers hold
@@ -118,11 +133,18 @@ export class MediaFolderService {
   async deleteRecordsWithin(folderPath: unknown): Promise<number> {
     const normalized = MediaFolderService.require(folderPath);
 
-    return this.context.withWriteLock(async () => {
+    const count = await this.context.withWriteLock(async () => {
       const records = await this.recordsWithin(normalized);
       for (const entry of records) await this.catalog.deleteFolder(entry.id);
       return records.length;
     });
+    if (count > 0) {
+      await this.context.webhooks.record({
+        event: "media.folder.deleted",
+        data: { folder: normalized, permanent: true, recursive: true, folders_deleted: count },
+      });
+    }
+    return count;
   }
 
   private static addWithAncestors(paths: Set<string>, folder: string): void {

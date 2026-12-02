@@ -51,6 +51,8 @@ describe('DocumentTitle', () => {
       .toBe('silo - local - Settings - API Keys')
     expect(DocumentTitle.of({ view: 'server-settings', serverId: 's', section: 'plugin', plugin: '@acme/p' }, 'local'))
       .toBe('silo - local - Settings - Plugins')
+    expect(DocumentTitle.of({ view: 'server-settings', serverId: 's', section: 'webhook-detail', webhookId: 'wh_1' }, 'local'))
+      .toBe('silo - local - Settings - Webhooks')
   })
 
   test('a scoped settings page says which scope, since the nav nests the same label twice', () => {

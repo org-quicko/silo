@@ -10,6 +10,9 @@ import { PluginsView } from '../plugins/Plugins'
 import { PluginDetailView } from '../plugins/PluginDetail'
 import { KeyEditPage } from '../keys/KeyEditPage'
 import { KeyFormView } from '../keys/KeyForm'
+import { WebhookCreateView } from '../webhooks/WebhookCreateView'
+import { WebhookDetailView } from '../webhooks/WebhookDetailView'
+import { WebhooksView } from '../webhooks/WebhooksView'
 import { ExportImportView } from '../transfer/ExportImport'
 import { SettingsNav } from './SettingsNav'
 import { useSettingsScope } from './use-settings-scope'
@@ -244,6 +247,55 @@ export function SettingsView({ server, servers, route, onUpdateServer, onDeleteS
             onDone={() => router.navigate(Routes.serverSettings(serverId, 'keys'))}
           />
         )}
+
+        {route.view === 'server-settings' && route.section === 'webhooks' && (
+          <WebhooksView
+            serverId={serverId}
+            serverName={server.name}
+            url={url}
+            apiKey={apiKey}
+            claims={claims}
+            initialProject={route.project}
+            initialEnv={route.env}
+            initialCollection={route.collection}
+          />
+        )}
+
+        {route.view === 'server-settings' && route.section === 'webhook-new' && (
+          <WebhookCreateView
+            serverId={serverId}
+            serverName={server.name}
+            url={url}
+            apiKey={apiKey}
+            projects={projects}
+            environments={environments}
+            prefillScope={
+              route.project || route.env || route.collection
+                ? {
+                    project: route.project ?? '*',
+                    env: route.env ?? '*',
+                    collection: route.collection ?? '*',
+                  }
+                : undefined
+            }
+          />
+        )}
+
+        {route.view === 'server-settings' &&
+          route.section === 'webhook-detail' &&
+          route.webhookId && (
+            <WebhookDetailView
+              key={route.webhookId}
+              serverId={serverId}
+              serverName={server.name}
+              webhookId={route.webhookId}
+              url={url}
+              apiKey={apiKey}
+              claims={claims}
+              projects={projects}
+              environments={environments}
+            />
+          )}
 
         {route.view === 'server-settings' && route.section === 'plugins' && (
           <PluginsView

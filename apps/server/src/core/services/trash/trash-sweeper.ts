@@ -33,8 +33,22 @@ export class TrashSweeper {
       const receipt = entry.data as TrashReceipt;
       if (!receipt.expires_at || receipt.expires_at > now) continue;
       try {
-        await this.context.withWriteLock(() => this.purger.purge(entry.id));
+        const purgedReceipt = await this.context.withWriteLock(() => this.purger.purge(entry.id));
         purged += 1;
+        if (purgedReceipt) {
+          await this.context.webhooks.record({
+            event: "trash.purged",
+            scope: TrashSweeper.scopeOf(purgedReceipt),
+            subjectId: entry.id,
+            data: {
+              trash_id: entry.id,
+              kind: purgedReceipt.kind,
+              subject_id: purgedReceipt.subject_id,
+              subject_name: purgedReceipt.subject_name,
+              cause: "retention_sweep",
+            },
+          });
+        }
       } catch {
         failed += 1;
       }
@@ -82,5 +96,17 @@ export class TrashSweeper {
   private async rollBack(id: string): Promise<void> {
     await this.store.deleteItems(id);
     await this.store.deleteReceipt(id);
+  }
+
+  private static scopeOf(receipt: TrashReceipt) {
+    const project = receipt.origin.project_name;
+    const env = receipt.origin.env_name;
+    const collection = receipt.origin.collection_name;
+    if (!project) return undefined;
+    return {
+      project,
+      ...(env ? { env } : {}),
+      ...(collection ? { collection } : {}),
+    };
   }
 }

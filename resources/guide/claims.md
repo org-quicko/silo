@@ -37,6 +37,7 @@ keys:export       keys:import
 plugins:read      plugins:grant     plugins:enable     plugins:configure
 audit:read        http:route        settings:configure  observability:read
 trash:purge
+webhooks:read     webhooks:manage
 transfer:export   transfer:import   transfer:copy
 ```
 
@@ -82,6 +83,14 @@ behind `media:purge`: whoever deleted the content already used their delete
 claim, and ending it forever is a second decision, usually by someone else and
 later. The admin hides **Delete permanently** and **Empty trash** from a key
 that does not hold it.
+
+**`webhooks:read` and `webhooks:manage` govern webhook visibility and control.**
+`webhooks:read` is carried by `manage` (and `root`); `webhooks:manage` is
+`root`-only by preset and in `PluginForbiddenClaims`. On top of those claims,
+keys only see webhooks and deliveries whose events, scopes, and `data_mode`
+their own claims cover (`WebhookVisibility`), and creating, modifying, rotating,
+triggering, or cancelling a webhook asks for both its existing and proposed
+reach (`WebhookAuthority`, D37).
 
 **`media:replace` is not part of `media:create`.** `media:create` uploads a
 new file. `media:replace` changes the file behind an asset that is already in

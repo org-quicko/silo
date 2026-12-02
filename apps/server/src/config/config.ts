@@ -9,6 +9,7 @@ import type { SearchConfig } from "./search-config";
 import type { PluginConfig } from "./plugin-config";
 import type { TransferConfig } from "./transfer-config";
 import type { TrashConfig } from "./trash-config";
+import type { WebhooksConfig } from "./webhooks-config";
 
 export interface Config {
   listen: string;
@@ -18,6 +19,8 @@ export interface Config {
   transfer: TransferConfig;
   /** How long a deleted thing stays recoverable (D113). */
   trash: TrashConfig;
+  /** Outbound webhook runtime, SSRF policy, and delivery defaults (D116). */
+  webhooks: WebhooksConfig;
   default_project: string;
   default_env: string;
   storage: StorageConfig;

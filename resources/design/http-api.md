@@ -1352,3 +1352,13 @@ An import's `replace` and a prepared transfer's Apply (D111) write through the
 store and never capture. What they empty is the archive's decision rather than
 a delete, it was never recoverable before the trash, and capturing it would
 make the trash the size of the instance on every promotion.
+
+### Webhooks (`/api/webhooks`, D116)
+
+Fourteen routes behind `webhooks:read` (`manage` preset) and `webhooks:manage`
+(`root`-only preset, `PluginForbiddenClaims`), with scope & event visibility and
+existing+proposed D37 reach enforcement (`WebhookVisibility`,
+`WebhookAuthority`). Supports `/events`, `/schedule/preview`, CRUD (`ETag` /
+`If-Match` on `PATCH`), `/rotate-secret`, `/test`, `/trigger` (`?sync=true`,
+`flush_buffer`), `/deliveries`, `/deliveries/{deliveryId}/replay`, and `/cancel`.
+See [webhooks.md](webhooks.md).

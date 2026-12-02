@@ -128,6 +128,20 @@ public final class RouteInventory {
     reasons.put("PATCH /api/plugins/:name/config", "plugins are an operator surface");
     reasons.put("DELETE /api/plugins/:name/config", "plugins are an operator surface");
     reasons.put("POST /api/plugins/rescan", "plugins are an operator surface");
+    reasons.put("GET /api/webhooks/events", "webhooks are an operator surface");
+    reasons.put("POST /api/webhooks/schedule/preview", "webhooks are an operator surface");
+    reasons.put("GET /api/webhooks", "webhooks are an operator surface");
+    reasons.put("POST /api/webhooks", "webhooks are an operator surface");
+    reasons.put("GET /api/webhooks/:id", "webhooks are an operator surface");
+    reasons.put("PATCH /api/webhooks/:id", "webhooks are an operator surface");
+    reasons.put("DELETE /api/webhooks/:id", "webhooks are an operator surface");
+    reasons.put("POST /api/webhooks/:id/rotate-secret", "webhooks are an operator surface");
+    reasons.put("POST /api/webhooks/:id/test", "webhooks are an operator surface");
+    reasons.put("POST /api/webhooks/:id/trigger", "webhooks are an operator surface");
+    reasons.put("GET /api/webhooks/:id/deliveries", "webhooks are an operator surface");
+    reasons.put("GET /api/webhooks/:id/deliveries/:deliveryId", "webhooks are an operator surface");
+    reasons.put("POST /api/webhooks/:id/deliveries/:deliveryId/replay", "webhooks are an operator surface");
+    reasons.put("POST /api/webhooks/:id/deliveries/:deliveryId/cancel", "webhooks are an operator surface");
     reasons.put("GET /media/:idOrKey", "a browser URL, not a call: use asset.url()");
     return Map.copyOf(reasons);
   }

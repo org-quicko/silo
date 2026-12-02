@@ -63,6 +63,17 @@ Present a key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
 | `POST` | `/api/trash/{id}/restore` | put it back (`{rename?, chain?}`). Asks for the write claims at the destination |
 | `DELETE` | `/api/trash/{id}` | destroy one trash item for good (`trash:purge`) |
 | `POST` | `/api/trash/purge` | empty the trash (`{confirm: "empty"}`, `trash:purge`) |
+| `GET` | `/api/webhooks/events` | list supported webhook event domains and catalog items (`webhooks:read`) |
+| `POST` | `/api/webhooks/schedule/preview` | validate a 5-field cron schedule and timezone and preview upcoming run timestamps (`webhooks:read`) |
+| `GET` / `POST` | `/api/webhooks` | list visible webhooks (`webhooks:read`) / create a webhook (`webhooks:manage` + reach) |
+| `GET` / `PATCH` / `DELETE` | `/api/webhooks/{id}` | inspect (`webhooks:read`), update (`If-Match`, `webhooks:manage` + reach), or delete a webhook |
+| `POST` | `/api/webhooks/{id}/rotate-secret` | rotate or clear a webhook's HMAC signing secret (`webhooks:manage` + reach) |
+| `POST` | `/api/webhooks/{id}/test` | send an immediate synchronous `webhook.test` delivery (`webhooks:manage` + reach) |
+| `POST` | `/api/webhooks/{id}/trigger` | trigger manually (`webhook.manual`) or flush a pending digest buffer (`?sync=true`, `webhooks:manage` + reach) |
+| `GET` | `/api/webhooks/{id}/deliveries` | list visible deliveries for a webhook (`webhooks:read`) |
+| `GET` | `/api/webhooks/{id}/deliveries/{deliveryId}` | inspect one delivery, payload, and attempt history (`webhooks:read`) |
+| `POST` | `/api/webhooks/{id}/deliveries/{deliveryId}/replay` | enqueue a replay of a delivery payload (`webhooks:manage` + reach) |
+| `POST` | `/api/webhooks/{id}/deliveries/{deliveryId}/cancel` | cancel a pending, retrying, or in-flight delivery (`webhooks:manage` + reach) |
 | `GET` | `/api/audit` | who changed what authority, and when |
 | `GET` | `/api/observability` | aggregate API traffic, errors, latency, process resources, local storage, and the database pool and TLS mode when the driver is `postgres` (`observability:read`) |
 | `GET` / `POST` | `/api/media` | list / upload media |

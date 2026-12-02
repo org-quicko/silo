@@ -1,8 +1,10 @@
 import type { Config } from "../../config/config";
 import { HttpDefaults } from "../../config/http-defaults";
+import { WebhooksDefaults } from "../../config/webhooks-defaults";
 import { SiloServer } from "../../http/server";
 import { SiloRuntime } from "../runtime/silo-runtime";
 import { TrashSweepTimer } from "../runtime/trash-sweep-timer";
+import { WebhookRuntimeTimer } from "../runtime/webhook-runtime-timer";
 import { BootId } from "../../runtime/boot-id";
 import { ListenAddress } from "../../runtime/listen-address";
 import { ProcessTitle } from "../../runtime/process-title";
@@ -113,6 +115,17 @@ export class ServeCommand {
       });
     }
 
+    service.webhooks.useVersion(version);
+    const webhooksResumed = await service.resumePendingWebhooks();
+    if (
+      webhooksResumed.reset_deliveries
+      + webhooksResumed.processed_outbox
+      + webhooksResumed.settled_schedules
+      + webhooksResumed.cleaned_tombstones > 0
+    ) {
+      logger.info("resumed pending webhook work", webhooksResumed);
+    }
+
     const meta = await service.meta();
     const app = new SiloServer(service, {
       version,
@@ -203,6 +216,7 @@ export class ServeCommand {
     // wall clock, not by traffic, and an instance nobody is using is exactly
     // the one whose trash should still empty (D113).
     const sweep = TrashSweepTimer.start(service.trash, logger);
+    const webhookTimer = WebhookRuntimeTimer.start(service.webhooks, logger);
 
     logger.info("listening", {
       version,
@@ -227,6 +241,7 @@ export class ServeCommand {
       try {
         logger.info("shutting down");
         server.stop();
+        await webhookTimer.stopAndDrain(WebhooksDefaults.ShutdownDrainMs);
         await RunFile.remove(config.storage.path);
         await store.close();
         await logger.close();

@@ -100,7 +100,8 @@ export class ExportSystem {
     if (
       collection === SystemCollections.Audit ||
       collection === SystemCollections.Plugins ||
-      collection === SystemCollections.Transfers
+      collection === SystemCollections.Transfers ||
+      collection === SystemCollections.Webhooks
     ) {
       return this.instance;
     }

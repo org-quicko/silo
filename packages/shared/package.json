@@ -17,6 +17,7 @@
     "./collection-claim": "./src/claims/collection-claim.ts",
     "./collection-name": "./src/claims/collection-name.ts",
     "./collection-permission": "./src/claims/collection-permission.ts",
+    "./cron-expression": "./src/webhooks/cron-expression.ts",
     "./filter": "./src/query/filter.ts",
     "./filter-ops": "./src/query/filter-ops.ts",
     "./fixed-claim": "./src/claims/fixed-claim.ts",
@@ -39,6 +40,9 @@
     "./validation-detail": "./src/errors/validation-detail.ts",
     "./validation-error": "./src/errors/validation-error.ts",
     "./variable-name": "./src/variables/variable-name.ts",
-    "./variable-template": "./src/variables/variable-template.ts"
+    "./variable-template": "./src/variables/variable-template.ts",
+    "./webhook-event": "./src/webhooks/webhook-event.ts",
+    "./webhook-events": "./src/webhooks/webhook-events.ts",
+    "./webhook-scope-filter": "./src/webhooks/webhook-scope-filter.ts"
   }
 }

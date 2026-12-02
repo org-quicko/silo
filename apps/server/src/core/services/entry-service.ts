@@ -6,6 +6,8 @@ import { EntryUtils } from "../domain/entry-utils";
 import type { Scope } from "../domain/scope";
 import { ConflictError } from "../errors/conflict-error";
 import { NotFoundError } from "../errors/not-found-error";
+import type { AtomicStorage } from "../ports/atomic-storage";
+import type { WebhookDomainEvent } from "../webhooks/webhook-domain-event";
 import type { WriteContext } from "../hooks/write-context";
 import { WriteContexts } from "../hooks/write-contexts";
 import { MediaRefs } from "../media/media-refs";
@@ -74,8 +76,11 @@ export class EntryService {
     // (D25, §13.9).
     await this.context.hooks.beforeWrite(EntryEvents.write("create", writeContext, entry));
 
+    let emittedAtomically = false;
+    let domainEvent: WebhookDomainEvent | undefined;
+
     await this.context.withWriteLock(async () => {
-      await this.revalidateIfSchemaChanged(
+      const schemaRecord = await this.revalidateIfSchemaChanged(
         scope,
         collection,
         canonical,
@@ -86,11 +91,29 @@ export class EntryService {
       // same lock, so a check outside it could pass, lose the race to a delete,
       // and then write a reference to bytes that are already gone.
       await this.media.referenceGuard.assertReferencable(usages);
-      await this.context.store.put(
-        entry,
-        await this.derivedIndex.build(scope, collection, canonical, usages)
-      );
+      const derived = await this.derivedIndex.build(scope, collection, canonical, usages);
+      domainEvent = {
+        event: "entry.created",
+        scope: { project: scope.project, env: scope.env, collection },
+        subjectId: entry.id,
+        data: { id: entry.id, rev: entry.rev },
+        entrySnapshot: { entry, schema: schemaRecord.schema },
+      };
+      const outboxWrite = this.context.webhooks.outboxWriteFor(domainEvent);
+      const atomic = this.asAtomic();
+      if (atomic && outboxWrite) {
+        await atomic.commit({
+          preconditions: [],
+          writes: [{ kind: "put", entry, derived }, outboxWrite],
+        });
+        emittedAtomically = true;
+      } else {
+        await this.context.store.put(entry, derived);
+      }
     });
+
+    if (emittedAtomically) this.context.webhooks.wake();
+    else if (domainEvent) await this.context.webhooks.record(domainEvent);
 
     await this.context.hooks.afterWrite(EntryEvents.written("create", writeContext, entry));
     return entry;
@@ -157,7 +180,7 @@ export class EntryService {
 
     const target = EntryService.isPlainObject(preview.data) ? preview.data : {};
     const merged = MergePatch.applyToObject(target, patch);
-    return this.commitUpdate(scope, collection, id, merged, expectedRev, writeContext, preview);
+    return this.commitUpdate(scope, collection, id, merged, expectedRev, writeContext, preview, "patch");
   }
 
   private async commitUpdate(
@@ -167,7 +190,8 @@ export class EntryService {
     candidateData: unknown,
     expectedRev: number,
     writeContext: WriteContext,
-    previewEntry?: Entry
+    previewEntry?: Entry,
+    updateMethod: "put" | "patch" = "put"
   ): Promise<Entry> {
     const data = await this.context.hooks.beforeValidate(
       EntryEvents.validating("update", writeContext, scope, collection, candidateData, id)
@@ -192,6 +216,9 @@ export class EntryService {
       })
     );
 
+    let emittedAtomically = false;
+    let domainEvent: WebhookDomainEvent | undefined;
+
     const written = await this.context.withWriteLock(async () => {
       const current = await this.context.store.get(scope, collection, id);
       EntryService.assertRev(current.rev, expectedRev);
@@ -202,7 +229,7 @@ export class EntryService {
         throw new ConflictError(`entry "${id}" was modified concurrently; reread and try again`);
       }
 
-      await this.revalidateIfSchemaChanged(
+      const schemaRecord = await this.revalidateIfSchemaChanged(
         scope,
         collection,
         canonical,
@@ -217,12 +244,30 @@ export class EntryService {
         updated_at: EntryUtils.now(),
         data: canonical,
       };
-      await this.context.store.put(
-        next,
-        await this.derivedIndex.build(scope, collection, canonical, usages)
-      );
+      const derived = await this.derivedIndex.build(scope, collection, canonical, usages);
+      domainEvent = {
+        event: "entry.updated",
+        scope: { project: scope.project, env: scope.env, collection },
+        subjectId: next.id,
+        data: { id: next.id, rev: next.rev, method: updateMethod },
+        entrySnapshot: { entry: next, schema: schemaRecord.schema },
+      };
+      const outboxWrite = this.context.webhooks.outboxWriteFor(domainEvent);
+      const atomic = this.asAtomic();
+      if (atomic && outboxWrite) {
+        await atomic.commit({
+          preconditions: [],
+          writes: [{ kind: "put", entry: next, derived }, outboxWrite],
+        });
+        emittedAtomically = true;
+      } else {
+        await this.context.store.put(next, derived);
+      }
       return next;
     });
+
+    if (emittedAtomically) this.context.webhooks.wake();
+    else if (domainEvent) await this.context.webhooks.record(domainEvent);
 
     await this.context.hooks.afterWrite(EntryEvents.written("update", writeContext, written));
     return written;
@@ -249,6 +294,10 @@ export class EntryService {
     const doomed = await this.context.store.get(scope, collection, id);
     await this.context.hooks.beforeDelete(EntryEvents.deleting(writeContext, doomed));
 
+    let emittedAtomically = false;
+    let domainEvent: WebhookDomainEvent | undefined;
+    const permanent = DeleteOptionsUtils.isPermanent(options) || !this.trash.enabled;
+
     const { rev, receipt } = await this.context.withWriteLock(async () => {
       const current = await this.context.store.get(scope, collection, id);
       EntryService.assertRev(current.rev, expectedRev);
@@ -262,9 +311,34 @@ export class EntryService {
           this.trash.expiryStamp()
         );
       }
-      await this.context.store.delete(scope, collection, id);
+      domainEvent = {
+        event: "entry.deleted",
+        scope: { project: scope.project, env: scope.env, collection },
+        actor: options.actor,
+        subjectId: id,
+        data: {
+          id,
+          rev: current.rev,
+          permanent,
+          ...(receiptId ? { trash_id: receiptId } : {}),
+        },
+      };
+      const outboxWrite = this.context.webhooks.outboxWriteFor(domainEvent);
+      const atomic = this.asAtomic();
+      if (atomic && outboxWrite) {
+        await atomic.commit({
+          preconditions: [],
+          writes: [{ kind: "delete", scope, collection, id }, outboxWrite],
+        });
+        emittedAtomically = true;
+      } else {
+        await this.context.store.delete(scope, collection, id);
+      }
       return { rev: current.rev, receipt: receiptId };
     });
+
+    if (emittedAtomically) this.context.webhooks.wake();
+    else if (domainEvent) await this.context.webhooks.record(domainEvent);
 
     await this.context.hooks.afterDelete(
       EntryEvents.deleted(writeContext, scope, collection, id, rev)
@@ -327,7 +401,7 @@ export class EntryService {
     canonical: unknown,
     preparedSchemaSnapshot: string,
     preparedGeneration: number
-  ): Promise<void> {
+  ) {
     const latest = await this.context.store.findCollection(scope, collection);
     if (!latest) {
       throw new NotFoundError(`collection "${scope.key()}/${collection}" not found`);
@@ -336,7 +410,7 @@ export class EntryService {
     const generationDiffers =
       this.context.schemaRegistry.currentGeneration() !== preparedGeneration;
     if (!schemaDiffers && !generationDiffers) {
-      return;
+      return latest;
     }
     if (schemaDiffers) {
       // Clear cached validators in case the store schema changed directly without
@@ -344,6 +418,12 @@ export class EntryService {
       this.context.schemaRegistry.invalidate();
     }
     await this.context.schemaRegistry.validateEntry(scope, collection, canonical);
+    return latest;
+  }
+
+  private asAtomic(): AtomicStorage | null {
+    const candidate = this.context.store as Partial<AtomicStorage>;
+    return typeof candidate.commit === "function" ? (candidate as AtomicStorage) : null;
   }
 
   private async requireUserCollection(scope: Scope, collection: string): Promise<void> {

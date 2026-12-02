@@ -57,8 +57,13 @@ export class FsMediaUsageScanner {
         const contentDir = path.join(projectsDir, project, env, "content");
 
         for (const collection of await FsFiles.readSubdirs(contentDir, true)) {
-          if (project === Scope.System.project && env === Scope.System.env &&
-            (collection === SystemCollections.Trash || collection === SystemCollections.TrashItems)) continue;
+          if (
+            project === Scope.System.project &&
+            env === Scope.System.env &&
+            SystemCollections.NonLiveMediaCollections.has(collection)
+          ) {
+            continue;
+          }
           await FsMediaUsageScanner.scanCollection(
             path.join(contentDir, collection),
             { project, env, collection },
