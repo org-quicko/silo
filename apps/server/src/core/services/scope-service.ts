@@ -104,7 +104,14 @@ export class ScopeService {
     // replay would rewrite claims that now legitimately point at this new
     // record (D51).
     await this.renames.assertNameFree("project", project);
-    return this.context.withWriteLock(() => this.context.store.createProject(project));
+    const created = await this.context.withWriteLock(() => this.context.store.createProject(project));
+    await this.context.webhooks.record({
+      event: "project.created",
+      scope: { project: created.name },
+      subjectId: created.id,
+      data: { id: created.id, project: created.name },
+    });
+    return created;
   }
 
   /**
@@ -200,6 +207,16 @@ export class ScopeService {
     });
 
     await this.dispatchErased(erased, "project", writeContext);
+    await this.context.webhooks.record({
+      event: "project.deleted",
+      scope: { project },
+      actor: options.actor,
+      data: {
+        project,
+        permanent: DeleteOptionsUtils.isPermanent(options) || !this.trash.enabled,
+        collections_deleted: erased.length,
+      },
+    });
   }
 
   async listEnvironments(project: string): Promise<EnvironmentRecord[]> {
@@ -210,9 +227,16 @@ export class ScopeService {
   async createEnvironment(project: string, env: string): Promise<EnvironmentRecord> {
     const scope = Scope.of(project, env);
     await this.renames.assertNameFree("environment", scope.env);
-    return this.context.withWriteLock(() =>
+    const created = await this.context.withWriteLock(() =>
       this.context.store.createEnvironment(scope.project, scope.env)
     );
+    await this.context.webhooks.record({
+      event: "environment.created",
+      scope: { project: scope.project, env: created.name },
+      subjectId: created.id,
+      data: { id: created.id, project: scope.project, env: created.name },
+    });
+    return created;
   }
 
   async deleteEnvironment(
@@ -260,6 +284,17 @@ export class ScopeService {
     });
 
     await this.dispatchErased(erased, "environment", writeContext);
+    await this.context.webhooks.record({
+      event: "environment.deleted",
+      scope: { project: scope.project, env: scope.env },
+      actor: options.actor,
+      data: {
+        project: scope.project,
+        env: scope.env,
+        permanent: DeleteOptionsUtils.isPermanent(options) || !this.trash.enabled,
+        collections_deleted: erased.length,
+      },
+    });
   }
 
   /**
@@ -276,6 +311,11 @@ export class ScopeService {
     writeContext: WriteContext
   ): Promise<void> {
     for (const each of erased) {
+      await this.context.webhooks.record({
+        event: "collection.deleted",
+        scope: { project: each.scope.project, env: each.scope.env, collection: each.collection },
+        data: { erased: each.erased, cause },
+      });
       await this.context.hooks.afterCollectionDelete(
         CollectionEvents.deleted(writeContext, each.scope, each.collection, each.erased, cause)
       );

@@ -6,6 +6,7 @@ import { Breadcrumb } from '../../../components/navigation/Breadcrumb'
 import { DangerConfirm } from '../../../components/modal/DangerConfirm'
 import { api } from '../../../api/silo-api'
 import { Routes } from '../../../router/routes'
+import { router } from '../../../router/router'
 import { TopBar } from '../../shell/TopBar'
 import type { Server } from '../../servers/server'
 import { DestructiveRow } from '../parts/DestructiveRow'
@@ -13,6 +14,7 @@ import { DestructiveSection } from '../parts/DestructiveSection'
 import { FactList } from '../parts/FactList'
 import { RenameableTitle } from '../parts/RenameableTitle'
 import { SettingsPageHead } from '../parts/SettingsPageHead'
+import { SettingsRow } from '../parts/SettingsRow'
 import { SettingsSection } from '../parts/SettingsSection'
 import styles from '../SettingsView.module.css'
 
@@ -115,6 +117,23 @@ export function ProjectGeneralPage({
             ]}
           />
         </SettingsSection>
+
+        {Claims.has(claims, Claims.WebhooksRead) && (
+          <SettingsSection title="Integrations" hint="Server-wide registry">
+            <SettingsRow
+              label="Webhooks"
+              help={`View or configure webhooks matching ${project}.`}
+            >
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => router.navigate(Routes.webhooks(server.id, { project }))}
+              >
+                Open webhooks
+              </Button>
+            </SettingsRow>
+          </SettingsSection>
+        )}
 
         <DestructiveSection>
           <DestructiveRow

@@ -72,7 +72,9 @@ export class TransferService {
 
   /** A tree already on the host's disk: nothing to unpack, so straight to the load. */
   async importDir(source: string, options: ImportOptions): Promise<ImportResult> {
-    return this.context.withWriteLock(() => this.load(source, options));
+    const result = await this.context.withWriteLock(() => this.load(source, options));
+    await this.emitTransferImport(result, options, "archive");
+    return result;
   }
 
   /**
@@ -88,11 +90,14 @@ export class TransferService {
       return this.importTarGzStream(Importer.streamOf(source), options);
     }
     const staged = await Importer.stageFile(source, this.staging(options));
+    let result: ImportResult;
     try {
-      return await this.context.withWriteLock(() => this.load(staged, options));
+      result = await this.context.withWriteLock(() => this.load(staged, options));
     } finally {
       await Importer.discard(staged);
     }
+    await this.emitTransferImport(result, options, "archive");
+    return result;
   }
 
   /**
@@ -109,11 +114,14 @@ export class TransferService {
       ...this.staging(options),
       limits: options.limits ?? this.context.importLimits,
     });
+    let result: ImportResult;
     try {
-      return await this.context.withWriteLock(() => this.load(staged, options));
+      result = await this.context.withWriteLock(() => this.load(staged, options));
     } finally {
       await Importer.discard(staged);
     }
+    await this.emitTransferImport(result, options, "archive");
+    return result;
   }
 
   /**
@@ -122,10 +130,48 @@ export class TransferService {
    * and therefore not part of it.
    */
   async copyScope(from: Scope, to: Scope, options: ScopeCopyOptions): Promise<ImportResult> {
-    return this.context.withWriteLock(async () => {
-      const result = await ScopeCopier.copy(this.context.store, from, to, options);
+    const result = await this.context.withWriteLock(async () => {
+      const copied = await ScopeCopier.copy(this.context.store, from, to, options);
       this.context.schemaRegistry.invalidate();
-      return result;
+      return copied;
+    });
+    if (!options.dryRun) {
+      await this.context.webhooks.record({
+        event: "transfer.imported",
+        scope: { project: to.project, env: to.env },
+        data: {
+          kind: "scope_copy",
+          from: { project: from.project, env: from.env },
+          to: { project: to.project, env: to.env },
+          mode: options.mode ?? "merge",
+          added: result.added,
+          updated: result.updated,
+          deleted: result.deleted,
+          skipped: result.skipped,
+          rejected: result.rejected,
+        },
+      });
+    }
+    return result;
+  }
+
+  private async emitTransferImport(
+    result: ImportResult,
+    options: ImportOptions,
+    kind: "archive"
+  ): Promise<void> {
+    if (options.dryRun) return;
+    await this.context.webhooks.record({
+      event: "transfer.imported",
+      data: {
+        kind,
+        mode: options.mode ?? "merge",
+        added: result.added,
+        updated: result.updated,
+        deleted: result.deleted,
+        skipped: result.skipped,
+        rejected: result.rejected,
+      },
     });
   }
 

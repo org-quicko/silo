@@ -92,6 +92,16 @@ export class MediaPurgeService {
     }
 
     const foldersDeleted = failed.length === 0 ? await this.deleteAllFolders() : 0;
+    if (deleted.length > 0 || foldersDeleted > 0) {
+      await this.context.webhooks.record({
+        event: "media.purged",
+        data: {
+          deleted_count: deleted.length,
+          failed_count: failed.length,
+          folders_deleted: foldersDeleted,
+        },
+      });
+    }
     return { deleted, failed, folders_deleted: foldersDeleted };
   }
 

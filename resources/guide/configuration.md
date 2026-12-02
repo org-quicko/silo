@@ -79,6 +79,15 @@ max_size_mb = 10              # rotate past this size; 0 never rotates
 max_files   = 5               # kept as silo.log.1 ... silo.log.5
 # file = "/var/log/silo.log"  # unset means the console
 
+[webhooks]
+enabled                 = true   # false disables matching, schedules, and deliveries
+allow_private_urls      = false  # true allows loopback/private/link-local targets
+timeout_ms              = 10000  # per-attempt HTTP deadline (500..60000)
+max_attempts            = 5      # delivery attempts before failing (1..20)
+retry_base_seconds      = 15     # base exponential backoff delay (1..3600)
+max_concurrency         = 8      # server-wide concurrent deliveries (1..64)
+delivery_retention_days = 30     # days terminal deliveries survive (0 = unlimited up to cap)
+
 # Plugins. An *ordered* array: the order is hook dispatch order. This says
 # *which* plugins load. What each may do is a grant in the store, and `claims`
 # here is a second, declarative way to say it. Absent by default; `init` writes
@@ -113,6 +122,7 @@ max_files   = 5               # kept as silo.log.1 ... silo.log.5
 | `SILO_MEDIA_BASE_URL`, `SILO_MEDIA_BASE_URL_TARGET` | `[media]` |
 | `SILO_MEDIA_EXTENSIONS` | `[media]`, comma-separated |
 | `SILO_MEDIA_DOWNLOAD_MAX_FILES`, `SILO_MEDIA_DOWNLOAD_MAX_SIZE_MB`, `SILO_MEDIA_DOWNLOAD_MAX_STREAMS` | `[media]` |
+| `SILO_WEBHOOKS_ENABLED`, `SILO_WEBHOOKS_ALLOW_PRIVATE_URLS`, `SILO_WEBHOOKS_TIMEOUT_MS`, `SILO_WEBHOOKS_MAX_ATTEMPTS`, `SILO_WEBHOOKS_RETRY_BASE_SECONDS`, `SILO_WEBHOOKS_MAX_CONCURRENCY`, `SILO_WEBHOOKS_DELIVERY_RETENTION_DAYS` | `[webhooks]` (restart required) |
 | `SILO_VERSION` | the version silo reports. It is not configuration and it is not in the file. The release sets it in the container image, which runs from source and has no other way to know which release it is. A binary ignores it. If you set it, silo tells you a version that it is not |
 
 ## Keeping content in Postgres

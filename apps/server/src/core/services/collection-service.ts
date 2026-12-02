@@ -137,10 +137,11 @@ export class CollectionService {
     );
     await this.context.schemaRegistry.checkSchemaDoc(scope, name, bundledSchema);
 
-    return this.context.withWriteLock(async () => {
+    const { record, created, accessChanged } = await this.context.withWriteLock(async () => {
       // Under the lock, and immediately before the write: the guard reads the
       // entries and then replaces the schema, so a create that won the race
       // outside it would be filed under a schema that never judged it (D70).
+      const prior = await this.context.store.findCollection(scope, name);
       await SchemaChangeGuard.assertEntriesFit(
         this.context.store,
         scope,
@@ -149,10 +150,26 @@ export class CollectionService {
         this.context.schemaRegistry.allowRemoteRefs
       );
 
-      const record = await this.context.store.putSchema(scope, name, bundledSchema);
+      const saved = await this.context.store.putSchema(scope, name, bundledSchema);
       this.context.schemaRegistry.invalidate();
-      return { id: record.id, name: record.name, schema: record.schema };
+      const requiresAuth = SchemaAccess.requiresAuth(saved.schema);
+      const changedAccess = prior
+        ? SchemaAccess.requiresAuth(prior.schema) !== requiresAuth
+        : false;
+      return { record: saved, created: !prior, accessChanged: changedAccess };
     });
+
+    await this.context.webhooks.record({
+      event: created ? "collection.created" : "collection.updated",
+      scope: { project: scope.project, env: scope.env, collection: name },
+      subjectId: record.id,
+      data: {
+        id: record.id,
+        requires_auth: SchemaAccess.requiresAuth(record.schema),
+        ...(created ? {} : { access_changed: accessChanged }),
+      },
+    });
+    return { id: record.id, name: record.name, schema: record.schema };
   }
 
   /**
@@ -254,6 +271,16 @@ export class CollectionService {
       return count;
     });
 
+    await this.context.webhooks.record({
+      event: "collection.deleted",
+      scope: { project: scope.project, env: scope.env, collection: name },
+      actor: options.actor,
+      data: {
+        erased,
+        cause: "collection",
+        permanent: DeleteOptionsUtils.isPermanent(options) || !this.trash.enabled,
+      },
+    });
     await this.context.hooks.afterCollectionDelete(
       CollectionEvents.deleted(writeContext, scope, name, erased, "collection")
     );

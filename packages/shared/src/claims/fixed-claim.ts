@@ -21,4 +21,6 @@ export type FixedClaim =
   | "trash:purge"
   | "audit:read"
   | "observability:read"
+  | "webhooks:read"
+  | "webhooks:manage"
   | "http:route";

@@ -49,16 +49,27 @@ export class MediaTrashService {
     id: string,
     options: { force?: boolean } & DeleteOptions
   ): Promise<string | null> {
-    return this.context.withWriteLock(async () => {
+    const receipt = await this.context.withWriteLock(async () => {
       const entry = await this.claim(id, options.force === true);
-      const receipt = await this.trash.capture.asset(
+      const trashId = await this.trash.capture.asset(
         entry,
         DeleteOptionsUtils.actorOf(options),
         this.trash.expiryStamp()
       );
       await this.catalog.deleteAsset(id);
-      return receipt;
+      return trashId;
     });
+    await this.context.webhooks.record({
+      event: "media.deleted",
+      actor: options.actor,
+      subjectId: id,
+      data: {
+        id,
+        permanent: false,
+        ...(receipt ? { trash_id: receipt } : {}),
+      },
+    });
+    return receipt;
   }
 
   /**
@@ -72,7 +83,7 @@ export class MediaTrashService {
     options: { force?: boolean } & DeleteOptions
   ): Promise<MediaFolderTrashOutcome> {
     const folder = MediaFolderService.require(folderPath);
-    return this.context.withWriteLock(async () => {
+    const outcome = await this.context.withWriteLock(async () => {
       const assets: Entry[] = [];
       const failed: MediaFolderTrashOutcome["failed"] = [];
       for (const id of ids) {
@@ -96,16 +107,44 @@ export class MediaTrashService {
         trashId,
       };
     });
+    if (outcome.deleted.length > 0 || outcome.foldersDeleted > 0) {
+      await this.context.webhooks.record({
+        event: "media.folder.deleted",
+        actor: options.actor,
+        data: {
+          folder,
+          permanent: false,
+          recursive: true,
+          deleted: outcome.deleted,
+          folders_deleted: outcome.foldersDeleted,
+          ...(outcome.trashId ? { trash_id: outcome.trashId } : {}),
+        },
+      });
+    }
+    return outcome;
   }
 
   /** An empty folder and the empty folders beneath it, as one receipt. Null
    *  when the path had no record to park. */
   async moveEmptyFolderToTrash(folderPath: unknown, options: DeleteOptions): Promise<string | null> {
     const folder = MediaFolderService.require(folderPath);
-    return this.context.withWriteLock(async () => {
+    const receipt = await this.context.withWriteLock(async () => {
       await this.folders.requireEmpty(folder);
       return this.park(folder, [], await this.folders.recordsWithin(folder), options);
     });
+    if (receipt) {
+      await this.context.webhooks.record({
+        event: "media.folder.deleted",
+        actor: options.actor,
+        data: {
+          folder,
+          permanent: false,
+          recursive: false,
+          trash_id: receipt,
+        },
+      });
+    }
+    return receipt;
   }
 
   /** Parks, then drops, so a crash in between leaves the live records whole. */

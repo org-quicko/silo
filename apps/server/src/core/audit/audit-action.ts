@@ -96,4 +96,10 @@ export type AuditAction =
    */
   | "project.rename"
   | "environment.rename"
-  | "collection.rename";
+  | "collection.rename"
+  /** Outbound webhook configuration, secret rotation, and manual triggers (D116). */
+  | "webhook.create"
+  | "webhook.update"
+  | "webhook.delete"
+  | "webhook.rotate_secret"
+  | "webhook.trigger";

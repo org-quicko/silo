@@ -22,10 +22,10 @@ export class TrashPurger {
   }
 
   /** Callers hold the write lock. Safe to run again on a receipt it half
-   *  finished. */
-  async purge(id: string): Promise<void> {
+   *  finished. Returns the purged receipt metadata so callers can emit post-lock events. */
+  async purge(id: string): Promise<TrashReceipt | null> {
     const entry = await this.store.findReceipt(id);
-    if (!entry) return;
+    if (!entry) return null;
 
     const receipt = entry.data as TrashReceipt;
     if (receipt.state !== "purging") {
@@ -39,6 +39,7 @@ export class TrashPurger {
     await this.deleteBlobs(id);
     await this.store.deleteItems(id);
     await this.store.deleteReceipt(id);
+    return receipt;
   }
 
   /**

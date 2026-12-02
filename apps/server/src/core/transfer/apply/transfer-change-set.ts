@@ -31,7 +31,8 @@ export class TransferChangeSet {
     record: PreparedTransferRecord,
     lines: AsyncIterable<TransferPlanLine>,
     content: TransferPackageContent,
-    appliedAt: Date
+    appliedAt: Date,
+    extraWrites: readonly CommitWrite[] = []
   ): Promise<TransferChanges> {
     const to = Scope.of(record.to.project, record.to.env);
     const review = record.review!;
@@ -96,6 +97,7 @@ export class TransferChangeSet {
 
     preconditions.push(TransferLedger.precondition(record.id));
     writes.push(TransferChangeSet.put(TransferLedger.row(record, appliedAt), TransferChangeSet.Untracked));
+    for (const extra of extraWrites) writes.push(extra);
     return built;
   }
 

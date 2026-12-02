@@ -24,7 +24,8 @@ function adoptLegacySort(sort: string): string {
  * (`/api/projects/{project}/environments/{env}/…`), with `settings` as the
  * tail — so a workspace URL becomes its settings URL by swapping that tail:
  *
- *   /servers/:sid/settings/{keys,keys/new,transfer,connection,appearance,media-storage,configuration,ai-assistants}
+ *   /servers/:sid/settings/{keys,keys/new,webhooks,webhooks/new,transfer,connection,appearance,media-storage,configuration,ai-assistants}
+ *   /servers/:sid/settings/webhooks/:id
  *   /servers/:sid/settings/plugins[/:name]
  *   /servers/:sid/projects/:project/settings/{general,environments}
  *   /servers/:sid/projects/:project/environments/:env/settings/{general,variables,transfer}
@@ -46,6 +47,8 @@ export class Routes {
     // A bare `key-edit` names no key, so it can only mean the list it hangs
     // off; `Routes.key` is how one is addressed.
     if (section === 'key-edit') return `${base}/keys`
+    if (section === 'webhook-new') return `${base}/webhooks/new`
+    if (section === 'webhook-detail') return `${base}/webhooks`
     // A bare `plugin` names no plugin, so it can only mean the index it hangs
     // off; `Routes.plugin` is how one is addressed.
     if (section === 'plugin') return `${base}/plugins`
@@ -55,6 +58,39 @@ export class Routes {
   /** One key's edit page: its label and its claims (D63). */
   static key(serverId: string, id: string): string {
     return `${Routes.serverSettings(serverId, 'keys')}/${encodeURIComponent(id)}`
+  }
+
+  /** Webhooks list with optional scope filter query parameters. */
+  static webhooks(
+    serverId: string,
+    scope?: { project?: string; env?: string; collection?: string },
+  ): string {
+    const base = Routes.serverSettings(serverId, 'webhooks')
+    const params = new URLSearchParams()
+    if (scope?.project) params.set('project', scope.project)
+    if (scope?.env) params.set('env', scope.env)
+    if (scope?.collection) params.set('collection', scope.collection)
+    const qs = params.toString()
+    return qs ? `${base}?${qs}` : base
+  }
+
+  /** New webhook page with optional scope prefill query parameters. */
+  static webhookNew(
+    serverId: string,
+    scope?: { project?: string; env?: string; collection?: string },
+  ): string {
+    const base = Routes.serverSettings(serverId, 'webhook-new')
+    const params = new URLSearchParams()
+    if (scope?.project) params.set('project', scope.project)
+    if (scope?.env) params.set('env', scope.env)
+    if (scope?.collection) params.set('collection', scope.collection)
+    const qs = params.toString()
+    return qs ? `${base}?${qs}` : base
+  }
+
+  /** One webhook's detail page (settings, deliveries, signing & test). */
+  static webhook(serverId: string, id: string): string {
+    return `${Routes.serverSettings(serverId, 'webhooks')}/${encodeURIComponent(id)}`
   }
 
   /** One plugin's page: its grant, its config, and what has been done to it. */
@@ -143,7 +179,7 @@ export class Routes {
       return { view: 'media', serverId, folder, q }
     }
     if (segs[2] === 'trash' && segs.length === 3) return { view: 'trash', serverId }
-    if (segs[2] === 'settings') return Routes.parseServerSettings(serverId, segs)
+    if (segs[2] === 'settings') return Routes.parseServerSettings(serverId, segs, search)
     if (segs[2] !== 'projects' || segs.length < 4) return null
 
     const project = segs[3]
@@ -220,7 +256,11 @@ export class Routes {
     }
   }
 
-  private static parseServerSettings(serverId: string, segs: string[]): Route | null {
+  private static parseServerSettings(
+    serverId: string,
+    segs: string[],
+    search: string,
+  ): Route | null {
     const section = segs[3]
     if (section === 'keys') {
       if (segs[4] === 'new') return { view: 'server-settings', serverId, section: 'key-new' }
@@ -228,6 +268,33 @@ export class Routes {
         return { view: 'server-settings', serverId, section: 'key-edit', keyId: segs[4] }
       }
       return { view: 'server-settings', serverId, section: 'keys' }
+    }
+    if (section === 'webhooks') {
+      const params = new URLSearchParams(search)
+      const project = params.get('project') || undefined
+      const env = params.get('env') || undefined
+      const collection = params.get('collection') || undefined
+      if (segs[4] === 'new') {
+        return {
+          view: 'server-settings',
+          serverId,
+          section: 'webhook-new',
+          ...(project ? { project } : {}),
+          ...(env ? { env } : {}),
+          ...(collection ? { collection } : {}),
+        }
+      }
+      if (segs[4]) {
+        return { view: 'server-settings', serverId, section: 'webhook-detail', webhookId: segs[4] }
+      }
+      return {
+        view: 'server-settings',
+        serverId,
+        section: 'webhooks',
+        ...(project ? { project } : {}),
+        ...(env ? { env } : {}),
+        ...(collection ? { collection } : {}),
+      }
     }
     if (section === 'plugins') {
       return segs[4]

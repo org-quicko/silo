@@ -53,7 +53,7 @@ export class MediaFolderMoveService {
     const to = MediaFolderMoveService.require(toInput);
     const merge = options?.merge === true;
 
-    return this.context.withWriteLock(async () => {
+    const result = await this.context.withWriteLock(async () => {
       if (MediaPaths.isWithin(to, from)) {
         throw new ValidationError(`cannot move "${from}" into itself or a descendant ("${to}")`);
       }
@@ -86,6 +86,11 @@ export class MediaFolderMoveService {
 
       return { from, to };
     });
+    await this.context.webhooks.record({
+      event: "media.folder.renamed",
+      data: { from: result.from, to: result.to, merge },
+    });
+    return result;
   }
 
   /**

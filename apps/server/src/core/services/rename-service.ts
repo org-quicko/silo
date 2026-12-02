@@ -60,6 +60,7 @@ export class RenameService {
   /** A no-op for a process with no plugin host — a CLI subcommand, a test, an
    *  embedder — where there is nothing running to refresh. */
   private refreshPlugins: PluginRefresh = async () => {};
+  private refreshWebhooks: () => Promise<void> = async () => {};
 
   constructor(
     context: ServiceContext,
@@ -83,6 +84,11 @@ export class RenameService {
   /** Supplied by the wiring, which owns the plugin supervisor. */
   usePluginRefresh(refresh: PluginRefresh): void {
     this.refreshPlugins = refresh;
+  }
+
+  /** Supplied by `SiloService`, which owns the webhook cache. */
+  useWebhookRefresh(refresh: () => Promise<void>): void {
+    this.refreshWebhooks = refresh;
   }
 
   async previewProject(from: string, to: string): Promise<RenamePreview> {
@@ -115,6 +121,13 @@ export class RenameService {
     await this.scopes.renameProject(record.id, to);
     await this.applyCascade(plan);
     await this.record("project.rename", actor, record.id, plan);
+    await this.context.webhooks.record({
+      event: "project.renamed",
+      scope: { project: to },
+      actor,
+      subjectId: record.id,
+      data: { id: record.id, from, to },
+    });
 
     return RenameService.previewOf(record.id, plan);
   }
@@ -135,6 +148,13 @@ export class RenameService {
     await this.scopes.renameEnvironment(record.id, to);
     await this.applyCascade(plan);
     await this.record("environment.rename", actor, record.id, plan);
+    await this.context.webhooks.record({
+      event: "environment.renamed",
+      scope: { project, env: to },
+      actor,
+      subjectId: record.id,
+      data: { id: record.id, project, from, to },
+    });
 
     return RenameService.previewOf(record.id, plan);
   }
@@ -160,6 +180,13 @@ export class RenameService {
     await this.collections.rename(scope, record.id, from, to);
     await this.applyCascade(plan);
     await this.record("collection.rename", actor, record.id, plan);
+    await this.context.webhooks.record({
+      event: "collection.renamed",
+      scope: { project: scope.project, env: scope.env, collection: to },
+      actor,
+      subjectId: record.id,
+      data: { id: record.id, from, to },
+    });
 
     return RenameService.previewOf(record.id, plan);
   }
@@ -192,6 +219,9 @@ export class RenameService {
    */
   private async applyCascade(plan: RenameCascadePlan): Promise<void> {
     await this.cascade.apply(plan);
+    if (plan.webhooks.length > 0) {
+      await this.refreshWebhooks().catch(() => {});
+    }
     if (plan.pluginNames.length === 0) return;
 
     try {

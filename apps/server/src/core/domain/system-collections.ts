@@ -25,7 +25,11 @@ export type SystemCollection =
   | "_transfers"
   | "_variables"
   | "_trash"
-  | "_trash_items";
+  | "_trash_items"
+  | "_webhooks"
+  | "_webhook_outbox"
+  | "_webhook_deliveries"
+  | "_webhook_buffers";
 
 export class SystemCollections {
   static readonly Keys = "_keys" as const;
@@ -44,6 +48,28 @@ export class SystemCollections {
   static readonly Trash = "_trash" as const;
   /** The records a receipt parked, replayed on restore and never listed. */
   static readonly TrashItems = "_trash_items" as const;
+  /** Webhook subscriptions and schedule state (D116). */
+  static readonly Webhooks = "_webhooks" as const;
+  /** Transactional webhook event outbox records (D116). */
+  static readonly WebhookOutbox = "_webhook_outbox" as const;
+  /** Webhook delivery outbox and execution history (D116). */
+  static readonly WebhookDeliveries = "_webhook_deliveries" as const;
+  /** Pending debounce and scheduled-digest event buffers (D116). */
+  static readonly WebhookBuffers = "_webhook_buffers" as const;
+
+  /**
+   * Reserved collections whose documents may contain historical or snapshot
+   * `silo://media/<id>` tokens that must never count as live media usages on
+   * the filesystem scanner (D113, D116).
+   */
+  static readonly NonLiveMediaCollections: ReadonlySet<string> = new Set([
+    SystemCollections.Trash,
+    SystemCollections.TrashItems,
+    SystemCollections.Webhooks,
+    SystemCollections.WebhookOutbox,
+    SystemCollections.WebhookDeliveries,
+    SystemCollections.WebhookBuffers,
+  ]);
 
   /** What every system collection's row holds in place of a schema. */
   static readonly Schema: Readonly<Record<string, unknown>> = { "x-silo-system": true };
@@ -61,6 +87,10 @@ export class SystemCollections {
     SystemCollections.Trash,
     SystemCollections.TrashItems,
     SystemCollections.Variables,
+    SystemCollections.WebhookBuffers,
+    SystemCollections.WebhookDeliveries,
+    SystemCollections.WebhookOutbox,
+    SystemCollections.Webhooks,
   ];
 
   /**
@@ -81,6 +111,10 @@ export class SystemCollections {
     _trash: true,
     _trash_items: true,
     _variables: true,
+    _webhook_buffers: true,
+    _webhook_deliveries: true,
+    _webhook_outbox: true,
+    _webhooks: true,
   };
 
   /**

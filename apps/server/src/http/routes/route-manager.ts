@@ -6,6 +6,7 @@ import { VariablesRoutes } from "./variables-routes";
 import { CollectionsRoutes } from "./collections-routes";
 import { EntriesRoutes } from "./entries-routes";
 import { KeysRoutes } from "./keys-routes";
+import { WebhookRoutes } from "./webhook-routes";
 import { TransferRoutes } from "./transfer-routes";
 import { MediaFolderRoutes } from "./media-folder-routes";
 import { MediaRoutes } from "./media-routes";
@@ -56,6 +57,7 @@ export class RouteManager {
     ObservabilityRoutes.register(app, observability);
     SettingsRoutes.register(app, settings);
     KeysRoutes.register(app, service);
+    WebhookRoutes.register(app, service);
     TransferRoutes.register(app, service);
     CopyRoutes.register(app, service);
     TransferPackageRoutes.register(app, service);

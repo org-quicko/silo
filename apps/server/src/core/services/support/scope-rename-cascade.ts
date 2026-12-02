@@ -1,18 +1,23 @@
 import { ClaimRewrite, type ScopeRename } from "@silo/shared/claim-rewrite";
+import { WebhookScopeFilters } from "@silo/shared/webhook-scope-filter";
 import { ConflictError } from "../../errors/conflict-error";
+import { NotFoundError } from "../../errors/not-found-error";
 import type { Entry } from "../../domain/entry";
 import { EntryUtils } from "../../domain/entry-utils";
 import { Scope } from "../../domain/scope";
 import { SystemCollections } from "../../domain/system-collections";
+import type { WebhookRecord } from "../../webhooks/webhook-record";
 import type { ServiceContext } from "./service-context";
 
-/** What a rename would do to the claim strings on record. */
+/** What a rename would do to the claim strings and webhook scope filters on record. */
 export interface RenameCascadePlan {
   rename: ScopeRename;
   /** `_keys` entry ids whose claims change. */
   keys: string[];
   /** `_plugins` entry ids whose claim lists change. */
   plugins: string[];
+  /** `_webhooks` entry ids whose scope filters change. */
+  webhooks: string[];
   /**
    * The plugin **names** behind those ids.
    *
@@ -76,6 +81,7 @@ export class ScopeRenameCascade {
     const patternAffected = new Set<string>();
     const keys: string[] = [];
     const plugins: string[] = [];
+    const webhooks: string[] = [];
     const pluginNames: string[] = [];
 
     for (const entry of await this.readAll(SystemCollections.Keys)) {
@@ -99,10 +105,21 @@ export class ScopeRenameCascade {
       }
     }
 
+    for (const entry of await this.readAll(SystemCollections.Webhooks)) {
+      const record = entry.data as Partial<WebhookRecord> | undefined;
+      if (!record || record.deleted || !Array.isArray(record.scopes) || record.scopes.length === 0) {
+        continue;
+      }
+      const outcome = WebhookScopeFilters.rewrite(record.scopes, rename);
+      outcome.patternAffected.forEach((filter) => patternAffected.add(`webhook:${filter}`));
+      if (outcome.rewritten.length > 0) webhooks.push(entry.id);
+    }
+
     return {
       rename,
       keys,
       plugins,
+      webhooks,
       pluginNames,
       rewritten: [...rewritten].sort(),
       patternAffected: [...patternAffected].sort(),
@@ -147,14 +164,11 @@ export class ScopeRenameCascade {
    * a scope that does not exist yet.
    */
   async apply(plan: RenameCascadePlan): Promise<void> {
-    if (plan.keys.length === 0 && plan.plugins.length === 0) return;
+    if (plan.keys.length === 0 && plan.plugins.length === 0 && plan.webhooks.length === 0) return;
 
     const marker = await this.stage(plan);
-    try {
-      await this.rewriteRecords(plan);
-    } finally {
-      await this.clear(marker);
-    }
+    await this.rewriteRecords(plan);
+    await this.clear(marker);
   }
 
   /**
@@ -220,6 +234,7 @@ export class ScopeRenameCascade {
         rename: plan.rename,
         keys: plan.keys,
         plugins: plan.plugins,
+        webhooks: plan.webhooks,
         plugin_names: plan.pluginNames,
       },
     };
@@ -258,6 +273,16 @@ export class ScopeRenameCascade {
         return next;
       });
     }
+
+    for (const id of plan.webhooks) {
+      await this.rewriteEntry(SystemCollections.Webhooks, id, (data) => {
+        if (!data || data.deleted || !Array.isArray(data.scopes)) return data;
+        return {
+          ...data,
+          scopes: WebhookScopeFilters.rewrite(data.scopes, plan.rename).filters,
+        };
+      });
+    }
   }
 
   private async rewriteEntry(
@@ -265,7 +290,13 @@ export class ScopeRenameCascade {
     id: string,
     change: (data: any) => any
   ): Promise<void> {
-    const entry = await this.context.store.get(Scope.System, collection, id);
+    let entry: Entry;
+    try {
+      entry = await this.context.store.get(Scope.System, collection, id);
+    } catch (caught) {
+      if (caught instanceof NotFoundError) return;
+      throw caught;
+    }
     await this.context.store.put(
       {
         ...entry,
@@ -295,6 +326,7 @@ export class ScopeRenameCascade {
       rename: data.rename,
       keys: Array.isArray(data.keys) ? data.keys : [],
       plugins: Array.isArray(data.plugins) ? data.plugins : [],
+      webhooks: Array.isArray(data.webhooks) ? data.webhooks : [],
       pluginNames: Array.isArray(data.plugin_names) ? data.plugin_names : [],
       rewritten: [],
       patternAffected: [],

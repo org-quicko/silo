@@ -157,6 +157,17 @@ export class MediaStorageSupervisor {
       ...facts,
       config_path: configPath,
     });
+    await this.service.webhooks.record({
+      event: "settings.media.updated",
+      actor,
+      subjectId: "blob_storage",
+      data: {
+        section: "blob_storage",
+        changed_keys: Object.keys(input).sort(),
+        applied_keys: Object.keys(input).sort(),
+        restart_pending_keys: [],
+      },
+    });
   }
 
   /**

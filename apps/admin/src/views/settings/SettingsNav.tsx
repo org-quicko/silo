@@ -12,6 +12,7 @@ import {
   Server as ServerIcon,
   SlidersHorizontal,
   Variable,
+  Webhook,
   Sun,
   Moon,
 } from 'lucide-react'
@@ -133,6 +134,16 @@ export function SettingsNav({
             icon={<KeyRound size={15} />}
             title="API Keys"
             active={serverSection === 'keys' || serverSection === 'key-new' || serverSection === 'key-edit'}
+          />
+          <SettingsNavItem
+            to={Routes.serverSettings(serverId, 'webhooks')}
+            icon={<Webhook size={15} />}
+            title="Webhooks"
+            active={
+              serverSection === 'webhooks' ||
+              serverSection === 'webhook-new' ||
+              serverSection === 'webhook-detail'
+            }
           />
           <SettingsNavItem
             to={Routes.serverSettings(serverId, 'ai-assistants')}

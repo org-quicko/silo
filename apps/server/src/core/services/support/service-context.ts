@@ -6,6 +6,8 @@ import type { Searcher } from "../../search/searcher";
 import type { Hooks } from "../../hooks/hooks";
 import { NoOpHooks } from "../../hooks/no-op-hooks";
 import type { ImportLimits } from "../../transfer/import-limits";
+import { NoOpWebhookEvents } from "../../webhooks/no-op-webhook-events";
+import type { WebhookEventSink } from "../../webhooks/webhook-event-sink";
 import { AsyncMutex } from "./async-mutex";
 import { SchemaRegistry } from "./schema-registry";
 
@@ -29,6 +31,9 @@ export class ServiceContext {
   /** A null object until `useHooks` replaces it, so every dispatch site reads
    *  the same whether or not plugins exist (D31/§13.5). */
   private pluginHooks: Hooks = new NoOpHooks();
+
+  /** Null object until `SiloService` attaches `WebhookService` (D116). */
+  private webhookSink: WebhookEventSink = new NoOpWebhookEvents();
 
   /** One cell, read by every media call site through the getter below (D45). */
   private blobs: BlobStorage;
@@ -74,6 +79,14 @@ export class ServiceContext {
 
   get hooks(): Hooks {
     return this.pluginHooks;
+  }
+
+  get webhooks(): WebhookEventSink {
+    return this.webhookSink;
+  }
+
+  useWebhooks(sink: WebhookEventSink): void {
+    this.webhookSink = sink;
   }
 
   /** Where a transfer unpacks; `undefined` leaves the platform default. */

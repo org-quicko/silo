@@ -61,6 +61,12 @@ export class MediaDeletionService {
         throw new MediaDeleteStalledError(id, asset.blob_key, error);
       }
     });
+
+    await this.context.webhooks.record({
+      event: "media.deleted",
+      subjectId: id,
+      data: { id, permanent: true },
+    });
   }
 
   /** Steps 3 and 4 of the saga; idempotent, so a retry is always safe. */
@@ -96,6 +102,11 @@ export class MediaDeletionService {
       try {
         await this.finish(entry.id, MediaCatalog.toAsset(entry).blob_key);
         finished++;
+        await this.context.webhooks.record({
+          event: "media.deleted",
+          subjectId: entry.id,
+          data: { id: entry.id, permanent: true, resumed: true },
+        });
       } catch {
         pending++;
       }

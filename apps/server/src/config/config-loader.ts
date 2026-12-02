@@ -9,6 +9,7 @@ import type { PluginConfig } from "./plugin-config";
 import { StorageDefaults } from "./storage-defaults";
 import { TransferDefaults } from "./transfer-defaults";
 import { TrashDefaults } from "./trash-defaults";
+import { WebhooksDefaults } from "./webhooks-defaults";
 
 export class ConfigLoader {
   static defaultConfig(): Config {
@@ -27,6 +28,7 @@ export class ConfigLoader {
         enabled: TrashDefaults.Enabled,
         retention_days: TrashDefaults.RetentionDays,
       },
+      webhooks: WebhooksDefaults.config(),
       default_project: "default",
       default_env: "prod",
       // No url: it is a secret with no sane default, and only `postgres` reads
@@ -186,6 +188,54 @@ export class ConfigLoader {
               config.trash.retention_days = TrashDefaults.days(
                 parsed.trash.retention_days,
                 TrashDefaults.RetentionDays
+              );
+            }
+          }
+          if (parsed.webhooks && typeof parsed.webhooks === "object") {
+            if (typeof parsed.webhooks.enabled === "boolean") {
+              config.webhooks.enabled = parsed.webhooks.enabled;
+            }
+            if (typeof parsed.webhooks.allow_private_urls === "boolean") {
+              config.webhooks.allow_private_urls = parsed.webhooks.allow_private_urls;
+            }
+            if (typeof parsed.webhooks.timeout_ms === "number") {
+              config.webhooks.timeout_ms = WebhooksDefaults.boundedInt(
+                parsed.webhooks.timeout_ms,
+                WebhooksDefaults.MinTimeoutMs,
+                WebhooksDefaults.MaxTimeoutMs,
+                WebhooksDefaults.TimeoutMs
+              );
+            }
+            if (typeof parsed.webhooks.max_attempts === "number") {
+              config.webhooks.max_attempts = WebhooksDefaults.boundedInt(
+                parsed.webhooks.max_attempts,
+                WebhooksDefaults.MinAttempts,
+                WebhooksDefaults.MaxAttemptsCeiling,
+                WebhooksDefaults.MaxAttempts
+              );
+            }
+            if (typeof parsed.webhooks.retry_base_seconds === "number") {
+              config.webhooks.retry_base_seconds = WebhooksDefaults.boundedInt(
+                parsed.webhooks.retry_base_seconds,
+                1,
+                WebhooksDefaults.MaxRetryDelaySeconds,
+                WebhooksDefaults.RetryBaseSeconds
+              );
+            }
+            if (typeof parsed.webhooks.max_concurrency === "number") {
+              config.webhooks.max_concurrency = WebhooksDefaults.boundedInt(
+                parsed.webhooks.max_concurrency,
+                1,
+                WebhooksDefaults.MaxConcurrencyCeiling,
+                WebhooksDefaults.MaxConcurrency
+              );
+            }
+            if (typeof parsed.webhooks.delivery_retention_days === "number") {
+              config.webhooks.delivery_retention_days = WebhooksDefaults.boundedInt(
+                parsed.webhooks.delivery_retention_days,
+                0,
+                WebhooksDefaults.MaxRetentionDays,
+                WebhooksDefaults.DeliveryRetentionDays
               );
             }
           }
@@ -363,6 +413,58 @@ export class ConfigLoader {
       config.trash.retention_days = TrashDefaults.days(
         Number(process.env.SILO_TRASH_RETENTION_DAYS),
         config.trash.retention_days
+      );
+    }
+    if (process.env.SILO_WEBHOOKS_ENABLED) {
+      config.webhooks.enabled = WebhooksDefaults.parseBool(
+        "SILO_WEBHOOKS_ENABLED",
+        process.env.SILO_WEBHOOKS_ENABLED
+      );
+    }
+    if (process.env.SILO_WEBHOOKS_ALLOW_PRIVATE_URLS) {
+      config.webhooks.allow_private_urls = WebhooksDefaults.parseBool(
+        "SILO_WEBHOOKS_ALLOW_PRIVATE_URLS",
+        process.env.SILO_WEBHOOKS_ALLOW_PRIVATE_URLS
+      );
+    }
+    if (process.env.SILO_WEBHOOKS_TIMEOUT_MS) {
+      config.webhooks.timeout_ms = WebhooksDefaults.boundedInt(
+        Number(process.env.SILO_WEBHOOKS_TIMEOUT_MS),
+        WebhooksDefaults.MinTimeoutMs,
+        WebhooksDefaults.MaxTimeoutMs,
+        config.webhooks.timeout_ms
+      );
+    }
+    if (process.env.SILO_WEBHOOKS_MAX_ATTEMPTS) {
+      config.webhooks.max_attempts = WebhooksDefaults.boundedInt(
+        Number(process.env.SILO_WEBHOOKS_MAX_ATTEMPTS),
+        WebhooksDefaults.MinAttempts,
+        WebhooksDefaults.MaxAttemptsCeiling,
+        config.webhooks.max_attempts
+      );
+    }
+    if (process.env.SILO_WEBHOOKS_RETRY_BASE_SECONDS) {
+      config.webhooks.retry_base_seconds = WebhooksDefaults.boundedInt(
+        Number(process.env.SILO_WEBHOOKS_RETRY_BASE_SECONDS),
+        1,
+        WebhooksDefaults.MaxRetryDelaySeconds,
+        config.webhooks.retry_base_seconds
+      );
+    }
+    if (process.env.SILO_WEBHOOKS_MAX_CONCURRENCY) {
+      config.webhooks.max_concurrency = WebhooksDefaults.boundedInt(
+        Number(process.env.SILO_WEBHOOKS_MAX_CONCURRENCY),
+        1,
+        WebhooksDefaults.MaxConcurrencyCeiling,
+        config.webhooks.max_concurrency
+      );
+    }
+    if (process.env.SILO_WEBHOOKS_DELIVERY_RETENTION_DAYS) {
+      config.webhooks.delivery_retention_days = WebhooksDefaults.boundedInt(
+        Number(process.env.SILO_WEBHOOKS_DELIVERY_RETENTION_DAYS),
+        0,
+        WebhooksDefaults.MaxRetentionDays,
+        config.webhooks.delivery_retention_days
       );
     }
     if (process.env.SILO_DEFAULT_PROJECT) {

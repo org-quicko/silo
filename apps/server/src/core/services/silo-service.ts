@@ -2,6 +2,7 @@ import { FsBlobStorage } from "../../adapters/blob/fs-blob-storage";
 import type { MediaConfig } from "../../config/media-config";
 import type { TransferConfig } from "../../config/transfer-config";
 import type { TrashConfig } from "../../config/trash-config";
+import type { WebhooksConfig } from "../../config/webhooks-config";
 import { Logger } from "../../logging/logger";
 import type { Meta } from "../domain/meta";
 import type { Hooks } from "../hooks/hooks";
@@ -27,6 +28,7 @@ import { ServiceContext } from "./support/service-context";
 import { TransferService } from "./transfer-service";
 import { TrashService } from "./trash/trash-service";
 import { VariableService } from "./variable-service";
+import { WebhookService } from "./webhooks/webhook-service";
 
 /** How to build a `SiloService`. Everything is optional; the defaults are what
  *  a plain source checkout runs with. */
@@ -46,6 +48,8 @@ export interface SiloServiceOptions extends SchemaValidatorOptions {
   /** How long a deleted thing stays recoverable (D113). Absent leaves the
    *  defaults: on, thirty days. */
   trash?: TrashConfig;
+  /** Outbound webhook runtime, SSRF policy, and delivery defaults (D116). */
+  webhooks?: WebhooksConfig;
   /** Bounds for the portable engine; ignored when a native one is given. */
   scan?: { visitLimit?: number; timeBudgetMs?: number };
   /** Where an audit append that fails is reported (D38). Silent by default, so
@@ -89,6 +93,8 @@ export class SiloService {
   readonly variables: VariableService;
   /** What a delete leaves behind, and the two ways out of it (D113). */
   readonly trash: TrashService;
+  /** Durable outbound webhooks, cron schedules, and delivery history (D116). */
+  readonly webhooks: WebhookService;
 
   private readonly context: ServiceContext;
   private readonly renameCascade: ScopeRenameCascade;
@@ -143,6 +149,16 @@ export class SiloService {
       this.audit,
       this.renameCascade
     );
+    this.webhooks = new WebhookService(
+      this.context,
+      this.audit,
+      this.media,
+      this.variables,
+      options.logger ?? Logger.silent()
+    );
+    if (options.webhooks) this.webhooks.useConfig(options.webhooks);
+    this.context.useWebhooks(this.webhooks);
+    this.renames.useWebhookRefresh(() => this.webhooks.invalidateCache());
   }
 
   /**
@@ -160,6 +176,12 @@ export class SiloService {
    *  (D113). */
   resumePendingTrash(): Promise<{ finished: number; failed: number }> {
     return this.trash.resumePending();
+  }
+
+  /** Recovers interrupted webhook deliveries, flushes pending outbox events,
+   *  and settles overdue schedules at startup (D116). */
+  resumePendingWebhooks() {
+    return this.webhooks.resumePending();
   }
 
   /**

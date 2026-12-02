@@ -12,11 +12,11 @@ A minimal, self-hostable headless CMS. You define collections with JSON Schema
 and get generated admin forms and a CRUD API. You can move all the data
 anywhere with export/import. What sets it apart is **portability**: standard
 schemas, pluggable storage, and one command to clone an instance. The vision
-and every decision (D1–D115) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+and every decision (D1–D116) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## Where things stand
 
-*Last updated: 2026-11-27. Version 1.7.0 (root `package.json`, D28).*
+*Last updated: 2026-11-30. Version 1.7.0 (root `package.json`, D28).*
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
@@ -77,6 +77,17 @@ one); `docs/` is the public Mintlify site.
   answers `X-Silo-Trash-Id`; the admin's undo toast uses it after an entry
   delete. Imports, transfer applies and a whole-instance move do not touch the
   trash.
+- **Webhooks (D116).** Durable outbound webhooks stored in `_webhooks`,
+  `_webhook_outbox`, `_webhook_buffers`, and `_webhook_deliveries` in
+  `Scope.System`, supporting immediate action triggers (`entry`, `collection`,
+  `project`, `environment`, `variable`, `media`, `settings`, `trash`, `transfer`),
+  debounced & scheduled digests, and 5-field POSIX cron schedules (`CronExpression`).
+  Transactions commit outbox rows atomically with entry/transfer writes on
+  `AtomicStorage`; `WebhookHttpTransport` prevents DNS-rebinding SSRF and
+  refuses redirects; `WebhookSigner` signs payloads with `Silo-Webhook-Signature`.
+  Managed via 14 `/api/webhooks/*` routes behind `webhooks:read` / `webhooks:manage`
+  plus D37/D22 reach enforcement, `[webhooks]` config (`SILO_WEBHOOKS_*`), and
+  Admin Server Settings -> Webhooks UI.
 - **Transfer.** Export, import, server-to-server copy and scope copy, with
   `include` selections and media modes (D74). They are streaming and
   memory-flat (D73, D76–D78), size-bounded (D85), and gated per system

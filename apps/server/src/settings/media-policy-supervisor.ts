@@ -133,6 +133,17 @@ export class MediaPolicySupervisor {
       ...config.media,
       config_path: configPath,
     });
+    await this.service.webhooks.record({
+      event: "settings.media.updated",
+      actor,
+      subjectId: "media",
+      data: {
+        section: "media",
+        changed_keys: Object.keys(input).sort(),
+        applied_keys: Object.keys(input).sort(),
+        restart_pending_keys: [],
+      },
+    });
   }
 
   /**

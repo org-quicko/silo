@@ -14,6 +14,7 @@ import { TransferApi } from './clients/transfer-api'
 import { VariablesApi } from './clients/variables-api'
 import { HttpTransport } from './transport/http-transport'
 import { SettingsApi } from './clients/settings-api'
+import { WebhooksApi } from './clients/webhooks-api'
 
 /**
  * The typed client for the silo REST API (§8), grouped by what each call acts
@@ -41,6 +42,7 @@ export class SiloApi {
   readonly trash = new TrashApi(this.transport)
   readonly settings = new SettingsApi(this.transport)
   readonly variables = new VariablesApi(this.transport)
+  readonly webhooks = new WebhooksApi(this.transport)
 
   /** Creates a typed @org-quicko/silo-client instance pointed at the given server. */
   silo(url: string, key?: string): Silo {

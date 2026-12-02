@@ -4,6 +4,21 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **Durable outbound Webhook Framework (D116, 2026-11-30).** Added a full
+  durable webhook subsystem across `@silo/shared`, `apps/server`, and `apps/admin`:
+  event catalog spanning all 9 CMS domains (`entry`, `collection`, `project`,
+  `environment`, `variable`, `media`, `settings`, `trash`, `transfer`), scope
+  filters with D51 rename cascade, 5-field POSIX cron schedules + IANA
+  timezones (`CronExpression`), debounced & scheduled digests, atomic outbox
+  writes inside `EntryService` and `TransferApplier` on `AtomicStorage`,
+  SSRF-safe `WebhookHttpTransport` with redirect refusal and redacted response
+  snippets, HMAC-SHA256 `Silo-Webhook-Signature`, `webhooks:read` /
+  `webhooks:manage` claims with D37/D22 `WebhookVisibility` and
+  `WebhookAuthority`, `[webhooks]` config + `SILO_WEBHOOKS_*`, 14
+  `/api/webhooks/*` HTTP routes, OpenAPI schema updates, and Server Settings ->
+  Webhooks UI with delivery inspector, replay/cancel, secret reveal/rotation,
+  and live cron schedule preview.
+
 - **1.7.0 has a release note and runs on Bun 1.4.5 (2026-11-27).**
   `resources/release-notes/1.7.0.md` covers entry `PATCH`, open discovery
   endpoints, admin entry/schema editing, collection search and saved layout,

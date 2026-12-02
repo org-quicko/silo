@@ -8,6 +8,7 @@ import type { Entry } from "../domain/entry";
 import { EntryUtils } from "../domain/entry-utils";
 import type { Meta } from "../domain/meta";
 import type { Scope } from "../domain/scope";
+import { SystemCollections } from "../domain/system-collections";
 import { ValidationError } from "@silo/shared/validation-error";
 import { ArchiveTooLargeError } from "../errors/archive-too-large-error";
 import { ConflictError } from "../errors/conflict-error";
@@ -16,6 +17,7 @@ import { MediaRefs } from "../media/media-refs";
 import { SearchText } from "../search/search-text";
 import { SchemaChangeGuard } from "../schema/schema-change-guard";
 import { SchemaValidator } from "../schema/schema-validator";
+import { WebhookInputValidator } from "../webhooks/webhook-input-validator";
 import { ArchiveExtractor } from "./archive-extractor";
 import { FormatVersion } from "./format-version";
 import type { ExportManifest } from "./export-manifest";
@@ -317,6 +319,24 @@ export class Importer {
        */
       const write = async (remote: Entry): Promise<boolean> => {
         if (opts.dryRun) return true;
+        if (scope.isSystem() && colName === SystemCollections.Webhooks) {
+          try {
+            remote = { ...remote, data: WebhookInputValidator.assertImportedRecord(remote.data, true) };
+          } catch (caught: any) {
+            if (!ValidationError.is(caught)) throw caught;
+            response.rejected++;
+            if (response.rejections.length < Importer.RejectionLimit) {
+              response.rejections.push({
+                project: scope.project,
+                env: scope.env,
+                collection: colName,
+                id: remote.id,
+                reason: caught.message,
+              });
+            }
+            return false;
+          }
+        }
         if (colValidator) {
           try {
             await colValidator.validateEntry(scope, colName, remote.data);

@@ -118,6 +118,9 @@ export class ClaimPresets {
       // the key's own collection claims reach (D99), and does not belong on
       // read/write integration keys.
       ClaimVocabulary.ObservabilityRead,
+      // Viewing webhook configurations & deliveries within the key's own reach
+      // (D116); managing outbound URLs and secrets remains root-only by preset.
+      ClaimVocabulary.WebhooksRead,
     ],
   };
 
