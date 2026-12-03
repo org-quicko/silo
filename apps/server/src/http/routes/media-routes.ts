@@ -2,10 +2,12 @@ import type { Context } from "hono";
 import { Claims } from "@silo/shared/claims";
 import { SiloService } from "../../core/services/silo-service";
 import { ValidationError } from "@silo/shared/validation-error";
+import { MediaAuthority } from "../auth/media-authority";
 import { RouteAuth } from "../auth/route-auth";
 import { TrashHeader } from "./trash-header";
 import { MediaInUseError } from "../../core/errors/media-in-use-error";
 import { MimeUtils } from "../../core/media/mime-utils";
+import { MediaPaths } from "../../core/media/media-paths";
 import { MediaDisposition } from "../../core/media/media-disposition";
 import { ByteRange } from "../../core/media/byte-range";
 import { ResponseSandbox } from "../response-sandbox";
@@ -22,7 +24,8 @@ export class MediaRoutes {
   static register(app: any, service: SiloService) {
     app.post("/api/media/reconcile", async (c: Context) => {
       // Reconcile adopts records and prunes them, so it asks for both halves
-      // rather than hiding a delete behind a read-shaped claim.
+      // rather than hiding a delete behind a read-shaped claim. Library-wide,
+      // never a folder's (D117): it walks the whole store.
       RouteAuth.requireClaim(c, Claims.MediaCreate);
       RouteAuth.requireClaim(c, Claims.MediaDelete);
       return c.json(await service.media.reconcile());
@@ -32,11 +35,14 @@ export class MediaRoutes {
 
     // Registered before /api/media/:id, like MediaFolderRoutes' routes are,
     // so "delete" and "purge" are never read as an asset id.
+    // `media:delete` at each asset's own folder (D117): one the key cannot
+    // reach refuses the whole batch, before anything is deleted.
     app.post("/api/media/delete", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaDelete);
+      MediaAuthority.requireAny(c, "delete");
       const body = await c.req.json();
       const ids = MediaRoutes.parseBulkIds(body?.ids);
       const force = body?.force === true;
+      await MediaAuthority.requireForAssets(c, service.media, ids, "delete");
 
       if (force) {
         await RouteAuth.requireMediaContentAuthority(c, "bulk media delete with force", service.media, ids);
@@ -47,7 +53,7 @@ export class MediaRoutes {
         ids,
         force,
         (id, caught) => MediaInUseDetails.build(c, service, id, caught),
-        RouteAuth.getDeleteOptions(c)
+        { ...RouteAuth.getDeleteOptions(c), folderGuard: MediaAuthority.guard(c, "delete") }
       );
 
       // Always 200: the request itself succeeded, and each id's outcome is
@@ -93,8 +99,11 @@ export class MediaRoutes {
       return c.json(result, 200);
     });
 
+    // `media:create` in the destination folder (D117). The folder travels in
+    // the body, so a key that can upload nowhere is refused before it is read
+    // and the folder is checked once it has been.
     app.post("/api/media", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaCreate);
+      MediaAuthority.requireAny(c, "create");
 
       const body = await c.req.parseBody();
       const file = body["file"];
@@ -102,6 +111,7 @@ export class MediaRoutes {
         throw new ValidationError("missing or invalid 'file' field in multipart request");
       }
       const folder = typeof body["folder"] === "string" ? body["folder"] : undefined;
+      MediaAuthority.requireAt(c, MediaPaths.normalizeFolder(folder), "create");
 
       // `file.type` is deliberately not passed on: the part's declared type is
       // the client's word, and the extension decides what is served (D83).
@@ -167,15 +177,25 @@ export class MediaRoutes {
     // it sits is the same kind of statement as what it is called. None of it
     // changes what a reference resolves to, which is exactly what separates it
     // from the replace below.
+    //
+    // With folder claims (D117) that is `media:create` where the file is and,
+    // for a move, where it is going. Not `media:delete` at the source: a key
+    // holding only `media:create` has always been able to move files, and
+    // moving one destroys nothing.
     app.patch("/api/media/:id", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaCreate);
+      MediaAuthority.requireAny(c, "create");
+      const id = c.req.param("id") || "";
       const body = await c.req.json();
+      await MediaAuthority.requireForAssets(c, service.media, [id], "create");
+      if (body?.folder !== undefined) {
+        MediaAuthority.requireAt(c, MediaPaths.normalizeFolder(body.folder), "create");
+      }
       return c.json(
-        await service.media.update(c.req.param("id") || "", {
-          filename: body?.filename,
-          folder: body?.folder,
-          tags: body?.tags,
-        })
+        await service.media.update(
+          id,
+          { filename: body?.filename, folder: body?.folder, tags: body?.tags },
+          MediaAuthority.guard(c, "create")
+        )
       );
     });
 
@@ -200,8 +220,9 @@ export class MediaRoutes {
     // Authority before the body is read: a refusal should not first pay for
     // the upload it is about to reject.
     app.post("/api/media/:id/content", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaReplace);
       const id = c.req.param("id") || "";
+      // `media:replace` at the file's own folder (D117).
+      await MediaAuthority.requireForAssets(c, service.media, [id], "replace");
       await RouteAuth.requireMediaContentAuthority(c, "media replace", service.media, [id]);
 
       const body = await c.req.parseBody();
@@ -211,12 +232,13 @@ export class MediaRoutes {
       }
 
       const bytes = new Uint8Array(await file.arrayBuffer());
-      return c.json(await service.media.replaceContent(id, file.name, bytes));
+      return c.json(await service.media.replaceContent(id, file.name, bytes, MediaAuthority.guard(c, "replace")));
     });
 
     app.delete("/api/media/:id", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaDelete);
       const id = c.req.param("id") || "";
+      // `media:delete` at the file's own folder (D117).
+      await MediaAuthority.requireForAssets(c, service.media, [id], "delete");
       // Strict: only the literal string "true" opts in (D48).
       const force = c.req.query("force") === "true";
       if (force) {
@@ -229,6 +251,7 @@ export class MediaRoutes {
         const receipt = await service.media.delete(id, {
           force,
           ...RouteAuth.getDeleteOptions(c),
+          folderGuard: MediaAuthority.guard(c, "delete"),
         });
         if (receipt) c.header(TrashHeader.Name, receipt);
       } catch (caught) {

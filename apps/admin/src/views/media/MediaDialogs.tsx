@@ -6,6 +6,7 @@ import { DownloadArchiveDialog } from './DownloadArchiveDialog'
 import { MediaContentAvailability } from './media-content-availability'
 import { MergeFolderDialog } from './MergeFolderDialog'
 import { MoveMediaDialog } from './MoveMediaDialog'
+import { MediaAccess } from './media-access'
 import { MoveToFolderDialog } from './MoveToFolderDialog'
 import { MediaPreviewDialog } from './MediaPreviewDialog'
 import { MediaStatsDialog } from './MediaStatsDialog'
@@ -141,6 +142,7 @@ export function MediaDialogs({
           error={moveFlow.error}
           onMove={moveFlow.moveTo}
           onClose={moveFlow.cancel}
+          access={new MediaAccess(claims)}
         />
       )}
 

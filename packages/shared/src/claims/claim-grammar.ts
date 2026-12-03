@@ -10,6 +10,9 @@ import type { CollectionClaim } from "./collection-claim";
 import { CollectionName } from "./collection-name";
 import type { CollectionPermission } from "./collection-permission";
 import type { FixedClaim } from "./fixed-claim";
+import { MediaFolderName } from "../media/media-folder-name";
+import type { MediaFolderClaim } from "./media-folder-claim";
+import type { MediaFolderPermission } from "./media-folder-permission";
 import { ParsedClaim } from "./parsed-claim";
 
 /**
@@ -65,6 +68,20 @@ export class ClaimGrammar {
     `^hooks:(${ClaimGrammar.Segment})\\/(${ClaimGrammar.Segment})\\/(${ClaimGrammar.CollectionSegmentAny}):(.+)$`,
   );
 
+  /**
+   * A media write confined to a folder (D117): `media:/a/b:create`.
+   *
+   * The path is matched in its normalized form only, one to
+   * `MediaFolderName.MaxDepth` segments that each follow the folder name rule,
+   * so a claim can name every folder the library can hold and two spellings of
+   * one folder cannot both be valid. A segment cannot contain `:`, which is what
+   * lets the permission be read off the end. There is no root form: that is the
+   * plain `media:create`.
+   */
+  private static readonly MediaFolderPattern = new RegExp(
+    `^media:((?:\\/${MediaFolderName.Segment}){1,${MediaFolderName.MaxDepth}}):([a-z]+)$`,
+  );
+
   static collection(
     project: string,
     env: string,
@@ -76,6 +93,19 @@ export class ClaimGrammar {
 
   static hook(project: string, env: string, collection: string, hook: HookName): HookClaim {
     return `hooks:${project}/${env}/${collection}:${hook}`;
+  }
+
+  /**
+   * The claim a media write in `folder` asks for (D117): the folder claim, or
+   * the plain library-wide claim when `folder` is the root (`""`). The root has
+   * no folder spelling, so a write there is one only the whole-library claim
+   * covers.
+   *
+   * `folder` must already be normalized; the server's `MediaPaths` does that.
+   */
+  static media(folder: string, permission: MediaFolderPermission): FixedClaim | MediaFolderClaim {
+    if (!folder) return ClaimVocabulary.MediaFolderPermissions[permission];
+    return `media:${folder}:${permission}` as MediaFolderClaim;
   }
 
   static isCollectionName(name: string): boolean {
@@ -112,6 +142,11 @@ export class ClaimGrammar {
     if (hook !== null && HookNames.isHookName(hook[4])) {
       return ParsedClaim.fromHook(hook[1], hook[2], hook[3], hook[4]);
     }
+
+    const media = ClaimGrammar.MediaFolderPattern.exec(claim);
+    if (media !== null && Object.hasOwn(ClaimVocabulary.MediaFolderPermissions, media[2])) {
+      return ParsedClaim.fromMediaFolder(media[1], media[2] as MediaFolderPermission);
+    }
     throw new ValidationError(`unknown or invalid claim "${claim}"`);
   }
 
@@ -125,7 +160,10 @@ export class ClaimGrammar {
     }
 
     const hook = ClaimGrammar.HookPattern.exec(claim);
-    return hook !== null && HookNames.isHookName(hook[4]);
+    if (hook !== null && HookNames.isHookName(hook[4])) return true;
+
+    const media = ClaimGrammar.MediaFolderPattern.exec(claim);
+    return media !== null && Object.hasOwn(ClaimVocabulary.MediaFolderPermissions, media[2]);
   }
 
   static isPreset(value: string): value is ClaimPreset {

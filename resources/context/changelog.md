@@ -4,6 +4,36 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **Media write claims per folder (D117, 2026-12-03).** `media:<folder>:create`,
+  `:delete` and `:replace` confine a media write to a folder and everything
+  beneath it, matched on whole segments. The plain `media:create`,
+  `media:delete` and `media:replace` keep meaning the whole library and are the
+  root's only spelling, so every stored key, export and plugin manifest means
+  what it did; only an older server refuses a key carrying the new string. In
+  `@silo/shared`: `ParsedClaim` kind `media`, `ClaimGrammar.media`,
+  `Claims.canWriteMedia` / `hasAnyMediaPermission`, `MediaFolderPath.isWithin`
+  (moved from the server's `MediaPaths`), `MediaFolderName.Segment` and the pure
+  `MediaFolderClaimReach`. On the server, `MediaAuthority` checks each media
+  write where it lands — upload and folder create at the folder, delete and
+  replace at the asset's folder (a batch refuses whole), a file or folder move
+  `media:create` at both ends, a folder delete at its path, a trash restore
+  where it goes back — and `MediaService.folderOf` reads an asset's folder
+  without counting usages. The asset's folder is checked again under the write
+  lock (`MediaFolderGuard`, threaded through update, replace and both delete
+  paths), and a recursive folder delete leaves an asset moved out after it was
+  listed (`MediaFolderGuards.within`). A folder rename rewrites no claim;
+  `MediaFolderGrantAudit` records `media.folder.rename` with the affected claims,
+  keys (every `_keys` page) and `silo.toml` plugins when there are any, and
+  `silo serve` audits a move it finished on start. In the admin, `MediaAccess` gates every media
+  library control on its own folder (a move checks where each item lands, New
+  folder appears where a granted child can be made), `MediaWidget` uploads only where the key
+  can, the key form's Advanced tab has a Media folders block (`MediaFolderGrants`,
+  `KeyMediaFolder`, `useMediaFolderList`) whose rows take a typed path or one
+  picked from the library tree (`FolderPickerDialog`, the move dialog's tree), the claim summary and reference
+  speak folder claims, and the Custom tab splits claims on lines and commas only
+  so a folder name may hold a space. CASL, Cedar and Zanzibar-style services
+  were evaluated and refused (see D117).
+
 - **Durable outbound Webhook Framework (D116, 2026-11-30).** Added a full
   durable webhook subsystem across `@silo/shared`, `apps/server`, and `apps/admin`:
   event catalog spanning all 9 CMS domains (`entry`, `collection`, `project`,

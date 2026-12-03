@@ -2,6 +2,7 @@ import { Claims } from '@silo/shared/claims'
 import { HookNames } from '@silo/shared/hook-names'
 import type { CollectionPermission } from '@silo/shared/collection-permission'
 import type { HookName } from '@silo/shared/hook-name'
+import type { MediaFolderPermission } from '@silo/shared/media-folder-permission'
 
 /**
  * Every claim silo has, in the words a person reads it in.
@@ -96,6 +97,14 @@ export class ClaimWords {
     [Claims.HttpRoute]: 'serve its own HTTP routes',
   }
 
+  /** The media writes a claim can confine to a folder (D117), in the words the
+   *  library-wide claims of the same name use, in the same order. */
+  static readonly mediaFolder: Record<MediaFolderPermission, string> = {
+    create: 'upload media',
+    delete: 'delete media',
+    replace: 'replace the file behind a media asset',
+  }
+
   /** Groups holding one of these are flagged for a second look. */
   static readonly destructive: ReadonlySet<string> = new Set<string>([
     Claims.CollectionDelete,
@@ -181,6 +190,7 @@ export class ClaimWords {
     if (parsed.kind === 'fixed') return ClaimWords.fixed[claim] ?? null
     if (parsed.kind === 'collection') return ClaimWords.permissions[parsed.permission!] ?? null
     if (parsed.kind === 'hook') return ClaimWords.hooks[parsed.hook!] ?? null
+    if (parsed.kind === 'media') return `${ClaimWords.mediaFolder[parsed.mediaPermission!]} in ${parsed.folder} and its subfolders`
     return null
   }
 }

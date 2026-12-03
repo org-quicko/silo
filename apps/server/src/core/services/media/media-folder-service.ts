@@ -7,7 +7,11 @@ import type { ServiceContext } from "../support/service-context";
 import type { MediaCatalogStore } from "./media-catalog-store";
 
 /**
- * Media folders, which organise but do not authorise.
+ * Media folders.
+ *
+ * A folder carries no authority of its own: a folder claim (D117) names a
+ * path, not a record here, so it covers a folder that exists only because an
+ * asset names it, and one not made yet.
  *
  * D20's existence rule in both halves: a folder exists when it was created
  * explicitly (a `_media_folders` record) or when some asset names it. The

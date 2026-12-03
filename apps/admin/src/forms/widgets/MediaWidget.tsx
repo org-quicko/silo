@@ -21,14 +21,18 @@ export function MediaWidget(props: any) {
   const { url, apiKey, claims, onMediaUploadPendingChange } = context || {}
 
   const locked = Boolean(disabled || readonly)
-  const canUpload = !claims || Claims.has(claims, Claims.MediaCreate)
+  // The widget's own drop and paste land at the library root, which only the
+  // library-wide claim covers; the picker uploads into the folder it shows,
+  // which a folder claim may cover (D117). Asked as the server asks it.
+  const canUpload = !claims || Claims.canWriteMedia(claims, '', 'create')
+  const canUploadAnywhere = !claims || Claims.hasAnyMediaPermission(claims, 'create')
   const dropEnabled = !locked && canUpload
   const widgetInstanceId = useId()
   const pendingChange = onMediaUploadPendingChange as
     | ((key: string, pending: boolean) => void)
     | undefined
 
-  const picker = useMediaPicker(url, apiKey, value, onChange, canUpload)
+  const picker = useMediaPicker(url, apiKey, value, onChange, canUploadAnywhere)
   const [showManualInput, setShowManualInput] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -280,7 +284,7 @@ export function MediaWidget(props: any) {
           onPageSizeChange={picker.setPageSize}
           loading={picker.loading}
           uploading={picker.uploading}
-          canUpload={canUpload}
+          canUpload={!claims || Claims.canWriteMedia(claims, picker.folder, 'create')}
           error={picker.error}
           uploadError={picker.uploadError}
           onClearUploadError={picker.clearUploadError}

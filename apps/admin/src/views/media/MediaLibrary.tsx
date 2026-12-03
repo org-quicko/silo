@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChartPie, FolderPlus, FolderUp, LayoutGrid, List, MoreVertical, Plus, Settings, Trash2 } from 'lucide-react'
 import { Claims } from '@silo/shared/claims'
 import type { MediaAsset } from '../../api/types/media-asset'
@@ -12,6 +12,7 @@ import { Link } from '../../router/Link'
 import { Routes } from '../../router/routes'
 import { SmartSearch } from '../search/SmartSearch'
 import { TopBar } from '../shell/TopBar'
+import { MediaAccess } from './media-access'
 import { MediaDialogs } from './MediaDialogs'
 import { MediaModifiedFilter } from './MediaModifiedFilter'
 import { MediaNotice } from './MediaNotice'
@@ -122,16 +123,15 @@ export function MediaLibraryView({
     return () => document.removeEventListener('mousedown', onDoc)
   }, [headMenuOpen])
 
-  const canUpload = Claims.has(claims, Claims.MediaCreate)
-  const canDelete = Claims.has(claims, Claims.MediaDelete)
-  // Both halves, exactly as `POST /api/media/purge` asks for them (D65) — an
-  // affordance and a refusal must not disagree.
-  const canPurge = canDelete && Claims.has(claims, Claims.MediaPurge)
-  // Its own claim, not `media:create` (D67): the `write` preset carries the
-  // latter, and an affordance and a refusal must not disagree. Whether the
-  // key may replace *this* file is a second question the dialog answers, from
-  // the referrers, through `MediaContentAvailability`.
-  const canReplace = Claims.has(claims, Claims.MediaReplace)
+  // Write claims may be confined to a folder (D117), so each control asks
+  // about the folder it acts in. Replace is its own claim, not `media:create`
+  // (D67); whether the key may replace *this* file is a second question the
+  // dialog answers, from the referrers, through `MediaContentAvailability`.
+  const access = useMemo(() => new MediaAccess(claims), [claims])
+  const canUpload = access.can('create', library.folder)
+  // Both halves, exactly as `POST /api/media/purge` asks for them (D65), and
+  // library-wide: purge has no folder form.
+  const canPurge = Claims.has(claims, Claims.MediaDelete) && Claims.has(claims, Claims.MediaPurge)
   const baseUrl = url ? (url.endsWith('/') ? url.slice(0, -1) : url) : ''
   const downloadFlow = useMediaDownloadFlow(url, apiKey, baseUrl, library.setError, (message) =>
     ToastManager.show(message),
@@ -182,8 +182,9 @@ export function MediaLibraryView({
     setEditing(asset)
   }
 
+  /** A move needs create where each item is and where it lands (D117). */
   const handleDropToFolder = (targetFolder: string, assets: MediaAsset[], folderPaths: string[]) => {
-    if (!canUpload) return
+    if (!access.canMove(assets, folderPaths, targetFolder)) return
     moveFlow.start({ assets, folderPaths }, targetFolder)
   }
 
@@ -244,6 +245,11 @@ export function MediaLibraryView({
             </span>
           </div>
           <div className="head-actions">
+            {!canUpload && access.canCreateFolderIn(library.folder) && (
+              <Button variant="secondary" onClick={openNewFolder}>
+                <FolderPlus size={14} /> New folder
+              </Button>
+            )}
             {canUpload && (
               <>
                 <Button variant="secondary" onClick={openNewFolder}>
@@ -322,7 +328,7 @@ export function MediaLibraryView({
 
         <MediaPathTrail
           folder={library.folder}
-          canDrop={canUpload}
+          canDrop={access.anywhere('create')}
           onSelectFolder={library.selectFolder}
           onDropToFolder={handleDropToFolder}
         />
@@ -346,8 +352,8 @@ export function MediaLibraryView({
         {selectedCount > 0 && (
           <MediaSelectionBar
             count={selectedCount}
-            canMove={canUpload}
-            canDelete={canDelete}
+            canMove={access.all('create', selectedAssets, selectedFolderPaths)}
+            canDelete={access.all('delete', selectedAssets, selectedFolderPaths)}
             downloading={downloadFlow.busy}
             onClear={library.clearSelection}
             onDownload={() => downloadFlow.start(selectedAssets, selectedFolderPaths)}
@@ -364,8 +370,7 @@ export function MediaLibraryView({
           renameFolderFlow={renameFolderFlow}
           replaceFlow={replaceFlow}
           canUpload={canUpload}
-          canReplace={canReplace}
-          canDelete={canDelete}
+          access={access}
           baseUrl={baseUrl}
           listCols={LIST_COLS}
           onBrowse={browse}

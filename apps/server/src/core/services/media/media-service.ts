@@ -1,5 +1,9 @@
+import { ValidationError } from "@silo/shared/validation-error";
 import type { Entry } from "../../domain/entry";
+import { NotFoundError } from "../../errors/not-found-error";
+import { MediaCatalog } from "../../media/media-catalog";
 import type { MediaAssetView } from "../../media/media-asset-view";
+import type { MediaFolderGuard } from "../../media/media-folder-guard";
 import type { MediaLinks } from "../../media/media-links";
 import type { MediaBytes } from "../../media/media-bytes";
 import type { MediaStream } from "../../media/media-stream";
@@ -41,12 +45,14 @@ import { MediaUsageCounter } from "./media-usage-counter";
 
 /**
  * The media library (D23), instance-global: one library for the whole server,
- * not one per project/env, and `media:*` stays unscoped.
+ * not one per project/env. Its write claims can be narrowed to a folder (D117),
+ * never to a project.
  *
  * A facade over collaborators, so callers see one media surface rather than
  * having to know which of them owns a given verb.
  */
 export class MediaService {
+  private readonly catalog: MediaCatalogStore;
   private readonly assets: MediaAssetService;
   private readonly delivery: MediaDelivery;
   private readonly folders: MediaFolderService;
@@ -67,6 +73,7 @@ export class MediaService {
   constructor(context: ServiceContext, trash: TrashService) {
     const catalog = new MediaCatalogStore(context);
 
+    this.catalog = catalog;
     this.assets = new MediaAssetService(context, catalog, new MediaUsageCounter(context));
     this.delivery = new MediaDelivery(context, catalog);
     this.folders = new MediaFolderService(context, catalog);
@@ -102,6 +109,23 @@ export class MediaService {
 
   get(id: string): Promise<MediaAssetView> {
     return this.assets.get(id);
+  }
+
+  /**
+   * The folder an asset sits in, or null when there is no such asset — what a
+   * folder claim is checked against (D117).
+   *
+   * Read straight off the catalog: `get` also counts usages, which an
+   * authority check has no use for. A malformed id is a miss here rather than a
+   * refusal, so a batch can still report it as its own per-id outcome.
+   */
+  async folderOf(id: string): Promise<string | null> {
+    try {
+      return MediaCatalog.toAsset(await this.catalog.asset(id)).folder;
+    } catch (caught) {
+      if (caught instanceof NotFoundError || ValidationError.is(caught)) return null;
+      throw caught;
+    }
   }
 
   /** Every distinct file extension in the library — the admin's Type filter
@@ -143,15 +167,21 @@ export class MediaService {
     return this.assets.save(originalName, fileData, folder);
   }
 
-  update(id: string, patch: MediaAssetPatchInput): Promise<MediaAssetView> {
-    return this.assets.update(id, patch);
+  /** `guard` is checked against the asset's folder under the write lock (D117). */
+  update(id: string, patch: MediaAssetPatchInput, guard?: MediaFolderGuard): Promise<MediaAssetView> {
+    return this.assets.update(id, patch, guard);
   }
 
   /** Swaps an asset's bytes, keeping its id and every reference to it (D67).
    *  The blob key and the extension stay put — see
    *  `MediaAssetService.replaceContent`. */
-  replaceContent(id: string, originalName: string, fileData: Uint8Array): Promise<MediaAssetView> {
-    return this.assets.replaceContent(id, originalName, fileData);
+  replaceContent(
+    id: string,
+    originalName: string,
+    fileData: Uint8Array,
+    guard?: MediaFolderGuard
+  ): Promise<MediaAssetView> {
+    return this.assets.replaceContent(id, originalName, fileData, guard);
   }
 
   bytes(idOrKey: string): Promise<MediaBytes | null> {
@@ -171,7 +201,7 @@ export class MediaService {
    */
   async delete(
     id: string,
-    options?: { force?: boolean } & DeleteOptions
+    options?: { force?: boolean; folderGuard?: MediaFolderGuard } & DeleteOptions
   ): Promise<string | null> {
     if (this.trashService.handles(options)) {
       return this.trashService.moveToTrash(id, options ?? {});
@@ -180,8 +210,14 @@ export class MediaService {
     return null;
   }
 
-  /** Finishes any folder move the process died partway through (D49). */
-  resumePendingFolderMoves(): Promise<{ finished: number; pending: number }> {
+  /** Finishes any folder move the process died partway through (D49), and
+   *  names the ones it finished so their effect on folder claims can be
+   *  audited (D117). */
+  resumePendingFolderMoves(): Promise<{
+    finished: number;
+    pending: number;
+    moves: { from: string; to: string }[];
+  }> {
     return this.folderMove.resumePending();
   }
 

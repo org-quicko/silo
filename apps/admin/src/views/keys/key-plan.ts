@@ -2,6 +2,8 @@ import { Claims } from '@silo/shared/claims'
 import type { Claim } from '@silo/shared/claim'
 import type { ClaimPreset } from '@silo/shared/claim-preset'
 import type { CollectionPermission } from '@silo/shared/collection-permission'
+import { KeyMediaFolder } from './key-media-folder'
+import type { MediaFolderRow } from './media-folder-row'
 import { KeyScopes, type KeyScope } from './key-scope'
 
 /** A named role over one or more scopes — what the Presets tab says. */
@@ -34,6 +36,8 @@ export interface AdvancedRow {
 /** Every leaf the Advanced tab can toggle. */
 export interface AdvancedPlan {
   rows: AdvancedRow[]
+  /** Media writes confined to folders (D117). */
+  mediaFolders: MediaFolderRow[]
   /** The unscoped instance claims: media, keys, transfer, plugins, audit. */
   fixed: Claim[]
   /** Whether the chosen transfer capabilities should also cover `mode=replace`. */
@@ -78,6 +82,14 @@ export class KeyPlan {
           claims.push(Claims.collection(row.scope.project, row.scope.env, name, permission))
         }
       }
+    }
+
+    for (const row of plan.mediaFolders) {
+      // A folder still being typed composes nothing rather than a claim
+      // `normalize` would refuse; `validate` names it on save.
+      const folder = KeyMediaFolder.normalize(row.folder)
+      if (folder === null) continue
+      for (const permission of row.permissions) claims.push(Claims.media(folder, permission))
     }
 
     return Claims.normalize([

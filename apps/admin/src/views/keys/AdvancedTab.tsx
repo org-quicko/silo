@@ -3,6 +3,7 @@ import type { Claim } from '@silo/shared/claim'
 import { Button } from '../../components/buttons/Button'
 import { AdvancedRowCard } from './AdvancedRowCard'
 import { InstanceCapabilities } from './InstanceCapabilities'
+import { MediaFolderGrants } from './MediaFolderGrants'
 import type { AdvancedPlan, AdvancedRow } from './key-plan'
 import { KeyScopes } from './key-scope'
 import type { ScopeCatalog } from './use-scope-catalog'
@@ -11,6 +12,8 @@ import styles from './KeyForm.module.css'
 interface Props {
   plan: AdvancedPlan
   catalog: ScopeCatalog
+  /** Existing media folders, suggested by the folder rows. */
+  mediaFolders: string[]
   ownClaims: string[]
   onChange: (plan: AdvancedPlan) => void
 }
@@ -18,14 +21,15 @@ interface Props {
 /**
  * Every leaf claim, as a control.
  *
- * Two halves, because the claim grammar has two: collection permissions, which
- * are scoped and so come one block per scope, and the instance capabilities,
- * which are not scoped by anything and so are a flat list. Keeping the second
- * out of the scope blocks is not cosmetic — media, keys and transfer are
- * instance-global, and showing them inside a `acme / prod` block would say they
- * were confined to it.
+ * Three parts: collection permissions, which are scoped and so come one block
+ * per scope; media writes confined to a folder (D117); and the instance
+ * capabilities, which are not scoped by anything and so are a flat list.
+ * Keeping the last out of the scope blocks is not cosmetic — media, keys and
+ * transfer are instance-global, and showing them inside a `acme / prod` block
+ * would say they were confined to it. A media folder is not a scope either,
+ * which is why it has a block of its own.
  */
-export function AdvancedTab({ plan, catalog, ownClaims, onChange }: Props) {
+export function AdvancedTab({ plan, catalog, mediaFolders, ownClaims, onChange }: Props) {
   const addRow = () => {
     const last = plan.rows[plan.rows.length - 1]
     const row: AdvancedRow = {
@@ -67,6 +71,13 @@ export function AdvancedTab({ plan, catalog, ownClaims, onChange }: Props) {
           <Plus size={13} /> Add scope
         </Button>
       </div>
+
+      <MediaFolderGrants
+        rows={plan.mediaFolders}
+        folders={mediaFolders}
+        ownClaims={ownClaims}
+        onChange={(mediaFolderRows) => onChange({ ...plan, mediaFolders: mediaFolderRows })}
+      />
 
       <div className={styles.block}>
         <h3>Instance capabilities</h3>

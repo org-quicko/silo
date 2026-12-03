@@ -2,6 +2,8 @@ import type { Entry } from "../../domain/entry";
 import { MediaInUseError } from "../../errors/media-in-use-error";
 import { NotFoundError } from "../../errors/not-found-error";
 import { MediaCatalog } from "../../media/media-catalog";
+import type { MediaFolderGuard } from "../../media/media-folder-guard";
+import { MediaFolderGuards } from "../../media/media-folder-guards";
 import type { DeleteOptions } from "../../trash/delete-options";
 import { DeleteOptionsUtils } from "../../trash/delete-options";
 import type { ServiceContext } from "../support/service-context";
@@ -47,10 +49,10 @@ export class MediaTrashService {
 
   async moveToTrash(
     id: string,
-    options: { force?: boolean } & DeleteOptions
+    options: { force?: boolean; folderGuard?: MediaFolderGuard } & DeleteOptions
   ): Promise<string | null> {
     const receipt = await this.context.withWriteLock(async () => {
-      const entry = await this.claim(id, options.force === true);
+      const entry = await this.claim(id, options.force === true, options.folderGuard);
       const trashId = await this.trash.capture.asset(
         entry,
         DeleteOptionsUtils.actorOf(options),
@@ -83,12 +85,17 @@ export class MediaTrashService {
     options: { force?: boolean } & DeleteOptions
   ): Promise<MediaFolderTrashOutcome> {
     const folder = MediaFolderService.require(folderPath);
+    // `ids` was listed before the lock was taken, so an asset moved out since
+    // is not part of this folder any more: it stays, reported as gone from
+    // here, and never rides this receipt — whose restore is authorised by the
+    // folder's path (D117).
+    const within = MediaFolderGuards.within(folder);
     const outcome = await this.context.withWriteLock(async () => {
       const assets: Entry[] = [];
       const failed: MediaFolderTrashOutcome["failed"] = [];
       for (const id of ids) {
         try {
-          assets.push(await this.claim(id, options.force === true));
+          assets.push(await this.claim(id, options.force === true, within));
         } catch (error) {
           // Anything else fails the whole request before a receipt exists.
           if (!(error instanceof MediaInUseError || error instanceof NotFoundError)) throw error;
@@ -168,8 +175,9 @@ export class MediaTrashService {
   }
 
   /** The asset's document, unless a live reference still needs it. */
-  private async claim(id: string, force: boolean): Promise<Entry> {
+  private async claim(id: string, force: boolean, guard?: MediaFolderGuard): Promise<Entry> {
     const entry = await this.catalog.asset(id);
+    guard?.(MediaCatalog.toAsset(entry).folder);
     if (!force) {
       const tokens = MediaCatalog.tokens(entry.id, MediaCatalog.toAsset(entry).blob_key);
       const usage = await this.context.store.listMediaUsages(tokens, { limit: 0 });

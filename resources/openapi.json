@@ -3044,7 +3044,7 @@
                     "Media"
                 ],
                 "summary": "Upload a file",
-                "description": "Claim: `media:create`. The extension is checked against the library's\nallowlist, not the declared content type.\n",
+                "description": "Claim: `media:create` in the destination `folder`: the plain claim, or\n`media:<folder>:create` for that folder or one above it (D117). The\nextension is checked against the library's\nallowlist, not the declared content type.\n",
                 "operationId": "uploadMedia",
                 "requestBody": {
                     "required": true,
@@ -3098,7 +3098,7 @@
                     "Media"
                 ],
                 "summary": "Delete up to 100 assets",
-                "description": "Always `200`: the request itself succeeded, and each id's outcome is\ndata in the body — including the referrers a `409` could not carry.\nClaim: `media:delete`; `force` additionally requires `entries:update`\nand `entries:read` at every scope the assets are referenced from (D49).\n\n**Deletes are recoverable (D113).** Unless `?permanent=true`, this moves the\ncontent to the trash, where `GET /api/trash` lists it and\n`POST /api/trash/{id}/restore` puts it back. `?permanent=true` destroys it now\nand asks for `trash:purge`. An instance with `[trash] enabled = false` deletes\npermanently either way.\n",
+                "description": "Always `200`: the request itself succeeded, and each id's outcome is\ndata in the body — including the referrers a `409` could not carry.\nClaim: `media:delete` in every asset's folder, else the whole request is\n`403` (D117); `force` additionally requires `entries:update`\nat every scope the assets are referenced from (D49).\n\n**Deletes are recoverable (D113).** Unless `?permanent=true`, this moves the\ncontent to the trash, where `GET /api/trash` lists it and\n`POST /api/trash/{id}/restore` puts it back. `?permanent=true` destroys it now\nand asks for `trash:purge`. An instance with `[trash] enabled = false` deletes\npermanently either way.\n",
                 "operationId": "deleteMediaBatch",
                 "requestBody": {
                     "required": true,
@@ -3502,7 +3502,7 @@
                     "Media"
                 ],
                 "summary": "Create an empty folder",
-                "description": "Claim: `media:create`.",
+                "description": "Claim: `media:create` at the new folder's path (D117).",
                 "operationId": "createMediaFolder",
                 "requestBody": {
                     "required": true,
@@ -3555,7 +3555,7 @@
                     "Media"
                 ],
                 "summary": "Rename or move a folder",
-                "description": "Carries every asset and descendant folder with it. Refuses on collision\nunless `merge: true`. A body rather than a path parameter, because a\nfolder path contains `/`. Claim: `media:create`.\n",
+                "description": "Carries every asset and descendant folder with it. Refuses on collision\nunless `merge: true`. A body rather than a path parameter, because a\nfolder path contains `/`. Claim: `media:create` at both `from` and `to`\n(D117). Folder claims are not rewritten: the audit trail records each\none whose reach the move changed, as `media.folder.rename`.\n",
                 "operationId": "renameMediaFolder",
                 "requestBody": {
                     "required": true,
@@ -3625,7 +3625,7 @@
                     "Media"
                 ],
                 "summary": "Delete a folder",
-                "description": "Empty only by default. `?recursive=true` takes everything inside it and\nanswers `200` with per-id outcomes instead of `204`. `?force=true`\nrequires `recursive` and the content authority a forced asset delete\nneeds. Claim: `media:delete`.\n\n**Deletes are recoverable (D113).** Unless `?permanent=true`, this moves the\ncontent to the trash, where `GET /api/trash` lists it and\n`POST /api/trash/{id}/restore` puts it back. `?permanent=true` destroys it now\nand asks for `trash:purge`. An instance with `[trash] enabled = false` deletes\npermanently either way.\n\n**A folder is one trash item.** Its folder records and every file that\nwent are one receipt, named in `X-Silo-Trash-Id`, and restoring it brings\nthem all back. A file still in use stays where it is, and then so do the\nfolder records, since the folder is not gone.\n",
+                "description": "Empty only by default. `?recursive=true` takes everything inside it and\nanswers `200` with per-id outcomes instead of `204`. `?force=true`\nrequires `recursive` and the content authority a forced asset delete\nneeds. Claim: `media:delete` at the folder's path (D117).\n\n**Deletes are recoverable (D113).** Unless `?permanent=true`, this moves the\ncontent to the trash, where `GET /api/trash` lists it and\n`POST /api/trash/{id}/restore` puts it back. `?permanent=true` destroys it now\nand asks for `trash:purge`. An instance with `[trash] enabled = false` deletes\npermanently either way.\n\n**A folder is one trash item.** Its folder records and every file that\nwent are one receipt, named in `X-Silo-Trash-Id`, and restoring it brings\nthem all back. A file still in use stays where it is, and then so do the\nfolder records, since the folder is not gone.\n",
                 "operationId": "deleteMediaFolder",
                 "parameters": [
                     {
@@ -3911,7 +3911,7 @@
                     "Media"
                 ],
                 "summary": "Rename, move or retag an asset",
-                "description": "Claim: `media:create` — the claim that already governs putting a file\ninto the library. None of this changes what a reference resolves to,\nwhich is what separates it from a replace.\n",
+                "description": "Claim: `media:create` in the asset's folder, and in the new `folder` for a\nmove (D117) — the claim that already governs putting a file\ninto the library. None of this changes what a reference resolves to,\nwhich is what separates it from a replace.\n",
                 "operationId": "updateMedia",
                 "requestBody": {
                     "required": true,
@@ -3967,7 +3967,7 @@
                     "Media"
                 ],
                 "summary": "Delete one asset",
-                "description": "Refuses while anything references it, with the referrers the caller may\nread in the body. `?force=true` deletes anyway and additionally requires\n`entries:read` and `entries:update` at every referring scope (D49).\nClaim: `media:delete`.\n\n**Deletes are recoverable (D113).** Unless `?permanent=true`, this moves the\ncontent to the trash, where `GET /api/trash` lists it and\n`POST /api/trash/{id}/restore` puts it back. `?permanent=true` destroys it now\nand asks for `trash:purge`. An instance with `[trash] enabled = false` deletes\npermanently either way.\n",
+                "description": "Refuses while anything references it, with the referrers the caller may\nread in the body. `?force=true` deletes anyway and additionally requires\n`entries:update` at every referring scope (D49).\nClaim: `media:delete` in the asset's folder (D117).\n\n**Deletes are recoverable (D113).** Unless `?permanent=true`, this moves the\ncontent to the trash, where `GET /api/trash` lists it and\n`POST /api/trash/{id}/restore` puts it back. `?permanent=true` destroys it now\nand asks for `trash:purge`. An instance with `[trash] enabled = false` deletes\npermanently either way.\n",
                 "operationId": "deleteMedia",
                 "parameters": [
                     {
@@ -4093,7 +4093,7 @@
                     "Media"
                 ],
                 "summary": "Replace an asset's bytes",
-                "description": "Keeps the id, the URL and every reference to it (D67). Claim:\n`media:replace` — not `media:create`, which the `write` preset carries,\nso gating on it would let every upload key overwrite anybody else's\nfile — **and** `entries:read`/`entries:update` at every referring scope.\n",
+                "description": "Keeps the id, the URL and every reference to it (D67). Claim:\n`media:replace` in the asset's folder (D117) — not `media:create`, which the `write` preset carries,\nso gating on it would let every upload key overwrite anybody else's\nfile — **and** `entries:update` at every referring scope.\n",
                 "operationId": "replaceMediaContent",
                 "requestBody": {
                     "required": true,
@@ -5555,7 +5555,7 @@
                     "Trash"
                 ],
                 "summary": "Put a trash item back",
-                "description": "Restores the content to where it came from, addressed by the record ids the\nreceipt holds — so a rename between the delete and the restore does not\nmisfile it.\n\n**Asks for the write claims at the destination**, not a claim of its own:\nrestoring an entry into `prod` is writing to `prod`, so it needs\n`entries:create` there. A container additionally needs `create`. The\nclaims are checked at the names the destination has today, and at\n`rename` in place of the subject's own name. With `chain`, every\ncontainer it brings back is checked the same way, before anything is\nwritten; one this key cannot read is a 403, since the blocked item\nalready names it. A\n`trash:restore` claim would let a key place content in a scope it cannot\notherwise write to, which is the escalation shape D37 measured for\n`keys:import`.\n\nRefuses with 409 when the container is gone (`blocked_by` says which) or\nwhen the name or id has been taken since — a restore that overwrote a live\nrecord would put one thing back by destroying another. It also refuses\nwith 409, and keeps the item, when the collection's current schema rejects\nan entry: a schema can change once its collection is empty (D70), and a\nrestore is held to it like any other write.\n\nAn interrupted restore can be retried, including after restart. The server\nrecognizes its own unchanged writes without overwriting live changes. A\nrenamed restore retains its original destination and checks claims there on\nretry; a different rename after replay has started is a 409.\n",
+                "description": "Restores the content to where it came from, addressed by the record ids the\nreceipt holds — so a rename between the delete and the restore does not\nmisfile it.\n\n**Asks for the write claims at the destination**, not a claim of its own:\nrestoring an entry into `prod` is writing to `prod`, so it needs\n`entries:create` there. A container additionally needs `create`. A media\nasset or folder needs `media:create` where it goes back (D117). The\nclaims are checked at the names the destination has today, and at\n`rename` in place of the subject's own name. With `chain`, every\ncontainer it brings back is checked the same way, before anything is\nwritten; one this key cannot read is a 403, since the blocked item\nalready names it. A\n`trash:restore` claim would let a key place content in a scope it cannot\notherwise write to, which is the escalation shape D37 measured for\n`keys:import`.\n\nRefuses with 409 when the container is gone (`blocked_by` says which) or\nwhen the name or id has been taken since — a restore that overwrote a live\nrecord would put one thing back by destroying another. It also refuses\nwith 409, and keeps the item, when the collection's current schema rejects\nan entry: a schema can change once its collection is empty (D70), and a\nrestore is held to it like any other write.\n\nAn interrupted restore can be retried, including after restart. The server\nrecognizes its own unchanged writes without overwriting live changes. A\nrenamed restore retains its original destination and checks claims there on\nretry; a different rename after replay has started is a 409.\n",
                 "operationId": "restoreTrashItem",
                 "parameters": [
                     {
@@ -9134,7 +9134,8 @@
                             "settings.configure",
                             "project.rename",
                             "environment.rename",
-                            "collection.rename"
+                            "collection.rename",
+                            "media.folder.rename"
                         ]
                     },
                     "actor": {

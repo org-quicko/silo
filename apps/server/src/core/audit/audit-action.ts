@@ -97,6 +97,19 @@ export type AuditAction =
   | "project.rename"
   | "environment.rename"
   | "collection.rename"
+  /**
+   * A media folder was renamed or moved, and the move changed what some
+   * folder claims reach (D117).
+   *
+   * Folder claims name paths and are never rewritten, so this is the only
+   * record that a key lost — or gained — the files under a path.
+   * `detail.affected_claims` are those claims, `detail.keys` the `_keys` ids
+   * holding them and `detail.plugins` the plugins `silo.toml` declares them
+   * for. Recorded only when something was affected, or with those three
+   * `null` when the keys could not be read. `merge` is null for a move a
+   * restart finished. `subject` is the old path.
+   */
+  | "media.folder.rename"
   /** Outbound webhook configuration, secret rotation, and manual triggers (D116). */
   | "webhook.create"
   | "webhook.update"

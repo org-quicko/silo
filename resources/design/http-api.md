@@ -43,19 +43,19 @@ Hono web framework on Bun. JSON everywhere. Admin UI served at `/`; API under `/
 | GET / POST | `/api/keys` | list (`keys:read`) / create (`keys:create`); create returns the secret exactly once |
 | PATCH | `/api/keys/{id}` | edit a key's label and/or claims (`keys:create`, **and** the authority to have minted both what it holds and what it is being given — D63) |
 | DELETE | `/api/keys/{id}` | revoke a key (`keys:revoke`, **and** the authority to have minted it — D37) |
-| GET / POST | `/api/media` | search (no claim — D58) / upload (`media:create`) — see §8.1 |
-| GET / PATCH / DELETE | `/api/media/{id}` | asset detail / rename·move·retag (`media:create`) / guarded delete, `?force=true` to delete over a live reference (`media:delete` plus `entries:update` at the scopes it reaches — D48, D49) — see §8.1 |
-| POST | `/api/media/{id}/content` | replace the asset’s bytes, multipart `file`, keeping its id, URL and every reference (`media:replace` **and** `entries:update` at the scopes it reaches — D67) — see §8.1 |
-| POST | `/api/media/delete` | bulk delete (`{ids, force}`, up to 100), always `200` with per-id outcomes (`media:delete`, force as above — D48, D49) — see §8.1 |
+| GET / POST | `/api/media` | search (no claim — D58) / upload (`media:create` in the destination folder — D117) — see §8.1 |
+| GET / PATCH / DELETE | `/api/media/{id}` | asset detail / rename·move·retag (`media:create` in the asset's folder, and in the new one for a move — D117) / guarded delete, `?force=true` to delete over a live reference (`media:delete` in the asset's folder, plus `entries:update` at the scopes it reaches — D48, D49) — see §8.1 |
+| POST | `/api/media/{id}/content` | replace the asset’s bytes, multipart `file`, keeping its id, URL and every reference (`media:replace` in the asset's folder **and** `entries:update` at the scopes it reaches — D67, D117) — see §8.1 |
+| POST | `/api/media/delete` | bulk delete (`{ids, force}`, up to 100), always `200` with per-id outcomes (`media:delete` in every asset's folder, else `403` for the whole request; force as above — D48, D49, D117) — see §8.1 |
 | POST | `/api/media/purge` | empty the whole library (`{confirm: "purge", force?}`), always `200` with per-id outcomes plus a folder count (`media:delete` **and** `media:purge` — D49, D65; force as above) — see §8.1 |
 | GET | `/api/media/{id}/usages` | paginated referrers, claim-filtered (no claim to read; the rows are still filtered by what the caller may see — D58) |
 | GET | `/api/media/extensions` | every distinct file extension in the library, for the admin’s Type filter (no claim — D55, D58) — see §8.1 |
 | GET | `/api/media/stats` | file, byte and folder totals and a split by kind, in one catalog pass (no claim — D58, D106) — see §8.1 |
 | POST | `/api/media/archives` | plan a bulk download of `{ids, folders}` into ZIP parts of ≤ 2 GiB behind an hour-long ticket; a file over 2 GiB goes to `separate` with its own `/media/{id}?download=true`; ≤ `[media] download_max_files` files and `download_max_size_mb` (defaults 5000 and 5120 MB; `413 archive_too_large` naming the key); `503 busy` while `download_max_streams` parts stream (default 3) (any key, no claim — D106) — see §8.1 |
 | GET | `/api/media/archives/{ticket}/{part}` | stream one part as a STORE-only ZIP, read from the store as it is written; no key, the ticket is the credential (D106) — see §8.1 |
-| GET / POST | `/api/media/folders` | list (no claim) / create an empty folder (`media:create`) |
-| PATCH | `/api/media/folders` | rename or move a folder (`{from, to, merge?}`), and every asset and descendant folder within — refuses on collision unless `merge: true` (`media:create`, D49) |
-| DELETE | `/api/media/folders` | delete a folder — empty only by default, or `?recursive=true` for everything inside it, `?force=true` as above (`media:delete`, D23/D49) |
+| GET / POST | `/api/media/folders` | list (no claim) / create an empty folder (`media:create` at its path — D117) |
+| PATCH | `/api/media/folders` | rename or move a folder (`{from, to, merge?}`), and every asset and descendant folder within — refuses on collision unless `merge: true` (`media:create` at both paths, D49, D117; audits `media.folder.rename` when folder claims change reach) |
+| DELETE | `/api/media/folders` | delete a folder — empty only by default, or `?recursive=true` for everything inside it, `?force=true` as above (`media:delete` at its path, D23/D49/D117) |
 | POST | `/api/media/reconcile` | backfill and repair the catalog (`media:create` + `media:delete`) |
 | GET / PUT | `/api/media/storage` | where the library keeps its bytes, read and changed (`media:configure`) — see §8.2 |
 | GET / PUT | `/api/media/settings` | where media URLs point and what may be uploaded (`media:configure`) — see §8.3 |
@@ -85,8 +85,9 @@ Hono web framework on Bun. JSON everywhere. Admin UI served at `/`; API under `/
 **Auth: claims-based API keys, Shlink-style.** No users or browser sessions: a presented key authenticates a request and its claims authorize individual operations. Claims are deny-by-default. Anonymous collection schema and entry reads remain public within their scope unless the schema sets `"x-silo-auth": true`. When a key is presented, its claims become the visibility boundary and even public collections require the corresponding read claim.
 
 - **Format & storage:** `silo_` + 32 random bytes base64url. Only the SHA-256 hash is stored, as an entry in the `_keys` system collection (§5.4) with label, validated `claims` array, display prefix (`silo_ab12…`), and the usual envelope. Lookup = hash the presented key, exact-match fetch. The plaintext secret exists only in the creation response.
-- **Claims:** root `*`; `collections:<project>/<env>/<name>:create|delete|schema:read|schema:update|access:update|entries:create|entries:read|entries:update|entries:delete`; `media:create|delete`; `keys:read|create|revoke|export|import`; `transfer:export|import|copy`; `plugins:read|configure|grant|enable`; `audit:read`; `observability:read`; and `http:route`. Each segment (`project`, `env`, `name`) independently supports `*` wildcards (e.g. `collections:acme/*/*:entries:read`, `collections:*/prod/*:...`). Action wildcards are invalid.
+- **Claims:** root `*`; `collections:<project>/<env>/<name>:create|delete|schema:read|schema:update|access:update|entries:create|entries:read|entries:update|entries:delete`; `media:create|delete|replace|purge|configure`; `media:<folder>:create|delete|replace` (D117); `keys:read|create|revoke|export|import`; `transfer:export|import|copy`; `plugins:read|configure|grant|enable`; `audit:read`; `observability:read`; and `http:route`. Each segment (`project`, `env`, `name`) independently supports `*` wildcards (e.g. `collections:acme/*/*:entries:read`, `collections:*/prod/*:...`). Action wildcards are invalid.
 - **Name patterns (D64):** a scope segment may also be a **prefix pattern** — three or more literal characters then a trailing `*`, e.g. `collections:acme*/prod/*:entries:read` for every project whose name begins `acme`. Only a trailing `*` is a pattern (`ac*me`, `*cme` and `a*` are all invalid grammar, the last because a one- or two-character prefix is `*` in disguise). Every segment question — matching, delegation containment, search narrowing, and the SQL the search index compiles — is answered by `ClaimSegment` in `@silo/shared` and nowhere else; the index uses `GLOB`, not `LIKE`, because `LIKE` is case-insensitive for ASCII and its `_` wildcard is a legal id character. Delegation is prefix containment: `ac*` covers `acme` and `acme*`, and covers neither `a*` nor `*`. A pattern also **matches scopes that do not exist yet**, which is the whole point of it and the whole hazard: it is the only way to express "this team owns the `acme-` namespace" short of `*`, and it reads on the page like the projects currently on screen. A rename never rewrites one (see D51 and §8.6); it is reported as `pattern_affected_claims` in the trail when the rename carries an entity across the pattern's edge.
+- **Media folder claims (D117):** `media:<folder>:create|delete|replace` confines a media write to a normalized library path and everything beneath it, matched on whole segments (`MediaFolderPath.isWithin` in `@silo/shared`): `media:/market:create` does not reach `/marketing`. The plain `media:create|delete|replace` are the root's only spelling (`media:/:create` is invalid grammar) and each covers every folder claim of its permission, so `ParsedClaim.covers` answers checks and delegation alike; a folder claim never covers the plain one. `media:purge|configure` have no folder form. Each route asks for its permission where the write lands (`MediaAuthority`, §8.1). A folder rename rewrites no folder claim, for D64's reason rather than D51's: it names a path, and a folder implied only by an asset has no id to anchor a rewrite on. The claims whose reach a move changed are recorded as `media.folder.rename` instead (`MediaFolderClaimReach`).
 - **Retired claims:** `media:read` (D58). Reading the library needs no claim, so the string is no longer grantable and `POST /api/keys` will not mint one carrying it. It is not *rejected* either: `ClaimVocabulary.RetiredClaims` keeps it known, `Claims.normalize` **drops** it, and a key imported from an older instance loads with the rest of its claims intact. Held on an existing key it grants nothing.
 - **Non-escalating delegation:** `keys:create` permits minting a key only when every requested claim is already covered by the caller. A segment wildcard can delegate matching named segments; named segments cannot widen to wildcards.
 - **No legacy translation:** stored role/collection-allowlist key records are rejected rather than upgraded implicitly.
@@ -178,10 +179,23 @@ Hono web framework on Bun. JSON everywhere. Admin UI served at `/`; API under `/
 ### 8.1 Media: catalog, folders, search, and reference integrity (D23)
 
 Media stays **instance-global** — one library for the whole server, not per
-project/env — and `media:create|delete` stay unscoped. Reading needs no claim at
-all since D58: the bytes have been public since this section was written, so a
-claim over the catalog was a lock on the index of an open shelf. Folders organize;
-they do not authorize.
+project/env — and no project or environment narrows a `media:*` claim. A
+**folder** can (D117): `media:<folder>:create|delete|replace` confines a write to
+one path and everything beneath it, while the plain claims keep meaning the
+whole library. Each write asks where it lands: an upload and a folder create
+at the folder; a delete and a replace at the asset's own folder, a bulk delete
+at every asset's (one out of reach refuses the request); a file or folder move
+`media:create` at **both** ends, never `media:delete` at the source, since a
+`media:create`-only key always could move files; a folder delete at its path; a
+trash restore where the asset or folder goes back. Reconcile and purge stay
+library-wide. A key holding the permission nowhere is refused before the body
+is read, and an asset's folder is asked again under the write lock against the
+folder the write finds (`MediaFolderGuard`), so a move by another key in between
+cannot carry a write outside the caller's folder; a recursive folder delete
+leaves an asset moved out after it was listed. Reading needs no claim at all since D58: the bytes have been public
+since this section was written, so a claim over the catalog was a lock on the
+index of an open shelf. A folder record carries no authority itself: a folder
+claim names a path, so it covers an implied folder and one not made yet.
 
 **Catalog.** Every asset is a `_media` document in `Scope.System`, id = a ULID:
 
@@ -475,9 +489,14 @@ force-delete adds none: `core/audit/audit-action.ts` audits *authority*
 changes, and this is a content decision.
 
 **`PATCH /api/media/folders`** renames or moves a folder (D49): `{"from":
-"/a", "to": "/b", "merge": false}`, behind `media:create` — the same claim
-and reasoning as an asset rename/move, since where a thing sits is the same
-kind of statement as what it is called. A body rather than a path parameter,
+"/a", "to": "/b", "merge": false}`, behind `media:create` at both paths
+(D117) — the same claim and reasoning as an asset rename/move, since where a
+thing sits is the same kind of statement as what it is called. Folder claims
+are **not** rewritten: a key holding `media:/a:create` keeps that string and
+loses the moved files, which fails closed. `MediaFolderGrantAudit` records a
+`media.folder.rename` naming each claim whose reach changed, the keys holding
+it and the plugins `silo.toml` declares it for, and records nothing when no
+claim was affected. A move a restart finishes is audited by the system. A body rather than a path parameter,
 because a folder path contains `/`. It updates the explicit `_media_folders`
 record for the folder and every descendant, and `folder` on every asset
 within the subtree — no entry is touched and no blob moves, the same D23

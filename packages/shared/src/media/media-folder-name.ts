@@ -15,6 +15,11 @@ export class MediaFolderName {
   static readonly Rule =
     'Folder names start with a letter or digit and use only letters, digits, spaces, ".", "_" and "-".';
 
+  /** One segment as a regular expression fragment, without anchors and with
+   *  the length bound in it, so the claim grammar can name any folder this
+   *  allows (D117). */
+  static readonly Segment = `[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,${MediaFolderName.MaxSegment - 1}}`;
+
   private static readonly Pattern = /^[a-zA-Z0-9][a-zA-Z0-9 ._-]*$/;
 
   /** Why `segment` cannot be one level of a folder path, or null when it can. */

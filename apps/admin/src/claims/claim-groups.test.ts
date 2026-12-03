@@ -24,6 +24,15 @@ describe('ClaimGroups.build', () => {
     expect(groups[0].warn).toBe(true)
   })
 
+  test('a media folder claim reads as the folder and everything beneath it (D117)', () => {
+    const groups = ClaimGroups.build(['media:/marketing:delete', 'media:/marketing:create'])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].title).toBe('Media · /marketing and its subfolders')
+    expect(groups[0].lines).toEqual(['upload media', 'delete media'])
+    expect(groups[0].warn).toBe(true)
+    expect(titles(['media:/a:create'])).not.toContain('Also')
+  })
+
   test('wildcards read as words rather than asterisks', () => {
     expect(titles(['collections:*/*/*:entries:read'])).toEqual([
       'every project / every environment · all collections',

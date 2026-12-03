@@ -3,6 +3,7 @@ import { MediaDeleteStalledError } from "../../core/errors/media-delete-stalled-
 import { MediaInUseError } from "../../core/errors/media-in-use-error";
 import { NotFoundError } from "../../core/errors/not-found-error";
 import type { SiloService } from "../../core/services/silo-service";
+import type { MediaFolderGuard } from "../../core/media/media-folder-guard";
 import type { DeleteOptions } from "../../core/trash/delete-options";
 
 /** The body shape `POST /api/media/delete` answers with — shared by every
@@ -28,7 +29,7 @@ export class MediaDeleteBatch {
     ids: readonly string[],
     force: boolean,
     inUseDetails: (id: string, caught: MediaInUseError) => Promise<Record<string, unknown>>,
-    options: DeleteOptions = {}
+    options: DeleteOptions & { folderGuard?: MediaFolderGuard } = {}
   ): Promise<MediaDeleteBatchResult> {
     const deleted: string[] = [];
     const failed: Array<Record<string, unknown>> = [];

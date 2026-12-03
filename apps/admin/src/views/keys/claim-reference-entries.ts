@@ -1,6 +1,7 @@
 import { Claims } from '@silo/shared/claims'
 import { HookNames } from '@silo/shared/hook-names'
 import { ClaimWords } from '../../claims/claim-words'
+import { KeyMediaFolder } from './key-media-folder'
 
 /** One line of the reference: a claim, or the template a claim is spelled from. */
 export interface ClaimReferenceEntry {
@@ -51,6 +52,15 @@ export class ClaimReferenceEntries {
       },
       ...ClaimReferenceEntries.fixedSections(),
       {
+        title: 'Media folders',
+        note: 'media:<folder>:<permission>, with the folder written /a/b. Covers that folder and every folder inside it. The plain media:create, media:delete and media:replace cover the whole library.',
+        entries: KeyMediaFolder.Permissions.map((permission) => ({
+          spelling: `media:<folder>:${permission}`,
+          meaning: `${ClaimWords.mediaFolder[permission]} in one folder`,
+          warn: permission !== 'create',
+        })),
+      },
+      {
         title: 'Hooks',
         note: 'hooks:<project>/<environment>/<collection>:<hook>. A plugin authority: a key holding one gains nothing.',
         entries: ClaimWords.hookOrder.map((hook) => ({
@@ -76,7 +86,10 @@ export class ClaimReferenceEntries {
     const catalogue = ClaimWords.catalogue()
     return ClaimWords.families(catalogue).map((prefix) => ({
       title: ClaimWords.familyTitle(prefix),
-      note: 'Instance-wide. No scope narrows it.',
+      note:
+        prefix === 'media:'
+          ? 'The whole library. A media folder claim below narrows create, delete and replace.'
+          : 'Instance-wide. No scope narrows it.',
       entries: catalogue
         .filter((claim) => claim.startsWith(prefix))
         .map((claim) => ({

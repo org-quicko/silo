@@ -20,7 +20,7 @@ interface CapabilityGroup {
 const GROUPS: CapabilityGroup[] = [
   {
     title: 'Media',
-    note: 'Media is instance-global. No scope narrows it.',
+    note: 'The whole library. Media folders above confine upload, delete and replace to one folder.',
     capabilities: [
       { claim: Claims.MediaCreate, label: 'Upload', help: 'Upload new media files.' },
       { claim: Claims.MediaDelete, label: 'Delete', help: 'Delete media files.', warn: true },

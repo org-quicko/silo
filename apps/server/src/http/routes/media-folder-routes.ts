@@ -1,8 +1,10 @@
 import type { Context } from "hono";
-import { Claims } from "@silo/shared/claims";
 import type { MediaInUseError } from "../../core/errors/media-in-use-error";
 import { SiloService } from "../../core/services/silo-service";
 import { ValidationError } from "@silo/shared/validation-error";
+import { MediaFolderGuards } from "../../core/media/media-folder-guards";
+import { MediaPaths } from "../../core/media/media-paths";
+import { MediaAuthority } from "../auth/media-authority";
 import { RouteAuth } from "../auth/route-auth";
 import { MediaDeleteBatch } from "./media-delete-batch";
 import { MediaInUseDetails } from "./media-in-use-details";
@@ -12,6 +14,9 @@ import { TrashHeader } from "./trash-header";
  * `/api/media/folders`: list, create, rename/move (D49), and delete —
  * trivially when empty, or `?recursive=true` to take everything inside it
  * with it (D49).
+ *
+ * Each write asks for its claim at the folder it acts on (D117): a claim over
+ * `/a` covers `/a` itself and everything beneath it.
  *
  * Registered before `MediaRoutes`' `/api/media/:id` routes, like
  * `/api/media/delete` and `/api/media/reconcile`, so "folders" is never read
@@ -23,9 +28,12 @@ export class MediaFolderRoutes {
       return c.json({ items: await service.media.listFolders() });
     });
 
+    // At the new folder's own path, the way an upload into a folder that does
+    // not exist yet is checked: both put the folder into the library.
     app.post("/api/media/folders", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaCreate);
+      MediaAuthority.requireAny(c, "create");
       const body = await c.req.json();
+      MediaAuthority.requireAt(c, MediaPaths.normalizeFolder(body?.path), "create");
       const path = await service.media.createFolder(body?.path);
       return c.json({ path }, 201);
     });
@@ -36,19 +44,30 @@ export class MediaFolderRoutes {
     // folder path contains "/". `merge` (D49) opts into joining an existing
     // `to` instead of refusing on collision — the same claim covers it,
     // since it is still "where this sits", not a new kind of authority.
+    //
+    // At both ends (D117), as for a file. A folder claim is never rewritten
+    // when the folder moves: the rename is audited instead, naming each claim
+    // whose reach it changed.
     app.patch("/api/media/folders", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaCreate);
+      MediaAuthority.requireAny(c, "create");
       const body = await c.req.json();
       const merge = body?.merge === true;
+      MediaAuthority.requireAt(c, MediaPaths.normalizeFolder(body?.from), "create");
+      MediaAuthority.requireAt(c, MediaPaths.normalizeFolder(body?.to), "create");
       const result = await service.media.renameFolder(body?.from, body?.to, { merge });
+      await service.mediaFolderGrants.recordRename(result.from, result.to, merge, RouteAuth.getActor(c));
       return c.json(result, 200);
     });
 
     // Into the trash unless `permanent`: the folder records and every file that
     // went are one receipt, named in `X-Silo-Trash-Id` (D113).
+    // At the folder's own path (D117), which covers everything a recursive
+    // delete can reach: it never leaves the subtree.
     app.delete("/api/media/folders", async (c: Context) => {
-      RouteAuth.requireClaim(c, Claims.MediaDelete);
+      MediaAuthority.requireAny(c, "delete");
       const path = c.req.query("path");
+      const folder = MediaPaths.normalizeFolder(path);
+      MediaAuthority.requireAt(c, folder, "delete");
       const force = c.req.query("force") === "true";
       const options = RouteAuth.getDeleteOptions(c);
       const inUseDetails = (id: string, caught: MediaInUseError) =>
@@ -83,7 +102,12 @@ export class MediaFolderRoutes {
         return c.json({ deleted: outcome.deleted, failed, folders_deleted: outcome.foldersDeleted }, 200);
       }
 
-      const batch = await MediaDeleteBatch.run(service, ids, force, inUseDetails, options);
+      // `ids` was listed before any lock: an asset moved out of the folder since
+      // stays, reported as `not_found` here (D117).
+      const batch = await MediaDeleteBatch.run(service, ids, force, inUseDetails, {
+        ...options,
+        folderGuard: MediaFolderGuards.within(folder),
+      });
       // An asset a delete could not remove means the folder is not actually
       // gone — `not_found` is the one outcome that doesn't, since the asset
       // was already gone before this request touched it.
