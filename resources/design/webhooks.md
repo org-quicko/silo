@@ -1,6 +1,6 @@
 # Webhooks (D116)
 
-> Durable, signed, SSRF-hardened outbound HTTP webhooks supporting event-driven triggers, debounced event digests, cron schedules, and scheduled digests.
+> Durable, signed, SSRF-hardened outbound HTTP webhooks supporting immediate event-driven triggers, debounced event digests, and cron-scheduled digests.
 
 ## Architecture Overview
 
@@ -29,7 +29,7 @@ Only `_webhooks` rides an `--instance` move export (`ExportSystem.Kind.MoveOnly`
    - `trigger_mode: "event"` with `debounce_ms > 0` and `trigger_mode: "scheduled_digest"` fold event summaries into `buf_<webhookId>` (bounding event count and bytes, honoring `max_wait_ms`).
 4. **Atomic Handoffs**:
    - `WebhookBufferFlusher` uses `buffer.generation` to mint `whb_<generation>` and deletes the buffer + inserts the delivery atomically via `AtomicStorage` preconditions where available.
-   - `WebhookScheduler` evaluates 5-field POSIX crons (Vixie DOM/DOW OR semantics) across IANA timezones (`CronExpression`), uses deterministic `whs_<webhookId>_<epochSec>` delivery IDs, skips empty `scheduled_digest` ticks (`event_count === 0`), and handles startup missed-schedule settling without catch-up storms.
+   - `WebhookScheduler` evaluates 5-field POSIX crons (Vixie DOM/DOW OR semantics) across IANA timezones (`CronExpression`), flushes accumulated digests as deterministic `whb_<generation>` delivery IDs, skips empty `scheduled_digest` ticks (`event_count === 0`), and handles startup missed-schedule settling without catch-up storms.
 
 ## Delivery Lifecycle & SSRF Security
 

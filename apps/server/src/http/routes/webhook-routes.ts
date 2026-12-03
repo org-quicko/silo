@@ -34,7 +34,6 @@ export class WebhookRoutes {
 
   private static readonly TriggerModes = new Set<WebhookTriggerMode>([
     "event",
-    "schedule",
     "scheduled_digest",
   ]);
 
@@ -228,7 +227,7 @@ export class WebhookRoutes {
       triggerRaw !== undefined &&
       !WebhookRoutes.TriggerModes.has(triggerRaw as WebhookTriggerMode)
     ) {
-      throw new ValidationError('trigger must be "event", "schedule", or "scheduled_digest"');
+      throw new ValidationError('trigger must be "event" or "scheduled_digest"');
     }
 
     return {

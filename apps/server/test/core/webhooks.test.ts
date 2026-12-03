@@ -290,21 +290,24 @@ describe("Webhook framework core (D116)", () => {
     expect(req.parsed.data.trigger).toBe("debounce");
   });
 
-  test("runs schedule and scheduled_digest cron webhooks (skipping empty digests)", async () => {
+  test("runs scheduled_digest cron webhooks (skipping empty digests) and rejects standalone schedule mode", async () => {
     await service.collections.putSchema(Scope.Default, "posts", {
       type: "object",
       properties: { title: { type: "string" } },
     });
 
-    const sched = await service.webhooks.create(
-      {
-        name: "nightly",
-        url: "https://hooks.example.com/sched",
-        trigger_mode: "schedule",
-        schedule: { cron: "0 * * * *", timezone: "UTC" },
-      },
-      AuditUtils.cli(),
-    );
+    await expect(
+      service.webhooks.create(
+        {
+          name: "legacy-sched",
+          url: "https://hooks.example.com/sched",
+          trigger_mode: "schedule" as unknown as "event",
+          schedule: { cron: "0 * * * *", timezone: "UTC" },
+        },
+        AuditUtils.cli(),
+      ),
+    ).rejects.toThrow(/trigger_mode must be "event" or "scheduled_digest"/);
+
     const digest = await service.webhooks.create(
       {
         name: "hourly-digest",
@@ -316,17 +319,13 @@ describe("Webhook framework core (D116)", () => {
       AuditUtils.cli(),
     );
 
-    // Advance to 2 hours in the future so next_run_at is due for both.
+    // Advance to 2 hours in the future with no buffered events -> scheduled_digest skips empty tick.
     const future = new Date(Date.now() + 2 * 3_600_000);
     await flushWebhooks(service, future);
 
-    // Scheduled webhook emits webhook.scheduled; scheduled_digest skips when empty.
-    const schedReqs = transport.requests.filter((r) => r.parsed.webhook_id === sched.webhook.id);
     const emptyDigestReqs = transport.requests.filter(
       (r) => r.parsed.webhook_id === digest.webhook.id,
     );
-    expect(schedReqs).toHaveLength(1);
-    expect(schedReqs[0].parsed.event).toBe("webhook.scheduled");
     expect(emptyDigestReqs).toHaveLength(0);
 
     // Record an entry, then advance past next hourly mark -> scheduled_digest emits 1 digest.

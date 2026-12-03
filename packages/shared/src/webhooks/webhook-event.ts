@@ -43,9 +43,8 @@ export type WebhookActionEvent =
   | "transfer.imported"
   | "transfer.applied";
 
-/** Synthetic delivery event types emitted by schedules, digests, tests, or manual triggers. */
+/** Synthetic delivery event types emitted by digests, tests, or manual triggers. */
 export type WebhookSystemEvent =
-  | "webhook.scheduled"
   | "webhook.digest"
   | "webhook.test"
   | "webhook.manual";

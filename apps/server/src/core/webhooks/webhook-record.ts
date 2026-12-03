@@ -2,7 +2,7 @@ import type { WebhookEventSubscription } from "@silo/shared/webhook-event";
 import type { WebhookScopeFilter } from "@silo/shared/webhook-scope-filter";
 import type { AuditActor } from "../audit/audit-actor";
 
-export type WebhookTriggerMode = "event" | "schedule" | "scheduled_digest";
+export type WebhookTriggerMode = "event" | "scheduled_digest";
 export type WebhookHttpMethod = "POST" | "PUT" | "PATCH";
 export type WebhookDataMode = "raw" | "resolved" | "metadata";
 

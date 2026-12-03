@@ -99,7 +99,7 @@ export class WebhookPayloadBuilder {
   forSynthetic(
     deliveryId: string,
     webhookId: string,
-    event: Extract<WebhookEventType, "webhook.scheduled" | "webhook.test" | "webhook.manual">,
+    event: Extract<WebhookEventType, "webhook.test" | "webhook.manual">,
     data: Record<string, unknown>,
     visibility: WebhookVisibilityRequirement[],
     timestamp: string = new Date().toISOString(),
