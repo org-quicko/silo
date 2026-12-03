@@ -56,7 +56,6 @@ export class WebhookAuthority {
 
   static coversRecord(key: AuthenticatedKey, record: WebhookRecord): boolean {
     if (Claims.has(key.claims, Claims.Root)) return true;
-    if (record.trigger_mode === "schedule") return true;
 
     const scopes =
       record.scopes.length > 0 ? record.scopes : WebhookAuthority.AllScopes;
@@ -88,7 +87,6 @@ export class WebhookAuthority {
     label: string,
   ): void {
     if (Claims.has(key.claims, Claims.Root)) return;
-    if (record.trigger_mode === "schedule") return;
 
     const scopes =
       record.scopes.length > 0 ? record.scopes : WebhookAuthority.AllScopes;
@@ -121,7 +119,6 @@ export class WebhookAuthority {
   ): string | null {
     if (Claims.has(key.claims, Claims.Root)) return null;
     if (
-      item.event === "webhook.scheduled" ||
       item.event === "webhook.test" ||
       item.event === "webhook.manual" ||
       item.event === "webhook.digest"

@@ -126,17 +126,11 @@ export class WebhookDraft {
       return 'Custom signing secret must be at least 16 characters.'
     }
 
-    if (
-      (state.trigger_mode === 'event' || state.trigger_mode === 'scheduled_digest') &&
-      state.events.length === 0
-    ) {
+    if (state.events.length === 0) {
       return 'Select at least one subscribed event.'
     }
 
-    if (
-      (state.trigger_mode === 'schedule' || state.trigger_mode === 'scheduled_digest') &&
-      !state.cron.trim()
-    ) {
+    if (state.trigger_mode === 'scheduled_digest' && !state.cron.trim()) {
       return 'Cron schedule expression is required.'
     }
 
@@ -184,12 +178,12 @@ export class WebhookDraft {
             ? 'auto'
             : state.secretValue.trim(),
       trigger_mode: state.trigger_mode,
-      events: state.trigger_mode === 'schedule' ? [] : [...state.events],
-      scopes: state.trigger_mode === 'schedule' ? [] : state.scopes,
+      events: [...state.events],
+      scopes: state.scopes,
       debounce_ms: state.trigger_mode === 'event' ? state.debounce_ms : 0,
       max_wait_ms: state.trigger_mode === 'event' && state.debounce_ms > 0 ? state.max_wait_ms : 0,
       schedule:
-        state.trigger_mode === 'schedule' || state.trigger_mode === 'scheduled_digest'
+        state.trigger_mode === 'scheduled_digest'
           ? { cron: state.cron.trim(), timezone: state.timezone.trim() || 'UTC' }
           : null,
       data_mode: state.data_mode,
@@ -209,12 +203,12 @@ export class WebhookDraft {
       method: state.method,
       ...(headerPatch ? { headers_mode: 'merge' as const, headers: headerPatch } : {}),
       trigger_mode: state.trigger_mode,
-      events: state.trigger_mode === 'schedule' ? [] : [...state.events],
-      scopes: state.trigger_mode === 'schedule' ? [] : state.scopes,
+      events: [...state.events],
+      scopes: state.scopes,
       debounce_ms: state.trigger_mode === 'event' ? state.debounce_ms : 0,
       max_wait_ms: state.trigger_mode === 'event' && state.debounce_ms > 0 ? state.max_wait_ms : 0,
       schedule:
-        state.trigger_mode === 'schedule' || state.trigger_mode === 'scheduled_digest'
+        state.trigger_mode === 'scheduled_digest'
           ? { cron: state.cron.trim(), timezone: state.timezone.trim() || 'UTC' }
           : null,
       data_mode: state.data_mode,

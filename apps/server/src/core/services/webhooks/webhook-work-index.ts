@@ -70,10 +70,7 @@ export class WebhookWorkIndex {
       if (!record.enabled) continue;
 
       nextActive.set(entry.id, { id: entry.id, entry, record });
-      if (
-        (record.trigger_mode === "schedule" || record.trigger_mode === "scheduled_digest") &&
-        record.schedule?.next_run_at
-      ) {
+      if (record.trigger_mode === "scheduled_digest" && record.schedule?.next_run_at) {
         const ms = Date.parse(record.schedule.next_run_at);
         if (Number.isFinite(ms)) nextSchedules.set(entry.id, ms);
       }
@@ -118,7 +115,6 @@ export class WebhookWorkIndex {
   ): ActiveWebhookEntry[] {
     const matched: ActiveWebhookEntry[] = [];
     for (const active of this.activeWebhooks.values()) {
-      if (active.record.trigger_mode === "schedule") continue;
       if (!WebhookEvents.matches(active.record.events, event)) continue;
       if (
         WebhookEvents.metadata(event).scoped !== "none" &&
@@ -159,10 +155,7 @@ export class WebhookWorkIndex {
     this.tombstoneIds.delete(entry.id);
     if (record.enabled) {
       this.activeWebhooks.set(entry.id, { id: entry.id, entry, record });
-      if (
-        (record.trigger_mode === "schedule" || record.trigger_mode === "scheduled_digest") &&
-        record.schedule?.next_run_at
-      ) {
+      if (record.trigger_mode === "scheduled_digest" && record.schedule?.next_run_at) {
         const ms = Date.parse(record.schedule.next_run_at);
         if (Number.isFinite(ms)) this.dueSchedules.set(entry.id, ms);
       } else {

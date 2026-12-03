@@ -38,8 +38,8 @@
   durable webhook subsystem across `@silo/shared`, `apps/server`, and `apps/admin`:
   event catalog spanning all 9 CMS domains (`entry`, `collection`, `project`,
   `environment`, `variable`, `media`, `settings`, `trash`, `transfer`), scope
-  filters with D51 rename cascade, 5-field POSIX cron schedules + IANA
-  timezones (`CronExpression`), debounced & scheduled digests, atomic outbox
+  filters with D51 rename cascade, debounced & cron `scheduled_digest`
+  batching (`CronExpression` 5-field POSIX + IANA timezones), atomic outbox
   writes inside `EntryService` and `TransferApplier` on `AtomicStorage`,
   SSRF-safe `WebhookHttpTransport` with redirect refusal and redacted response
   snippets, HMAC-SHA256 `Silo-Webhook-Signature`, `webhooks:read` /

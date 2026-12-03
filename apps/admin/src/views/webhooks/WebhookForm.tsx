@@ -147,8 +147,8 @@ export function WebhookForm({
       <div className={styles.cardSection}>
         <h3 className={styles.sectionTitle}>Trigger & Delivery Mode</h3>
         <p className={styles.sectionHint}>
-          Trigger on CMS actions immediately, debounce bursts into a digest, or run on a cron
-          schedule.
+          Deliver each matching action immediately (or debounce bursts into a digest), or accumulate
+          events and send a scheduled digest on a cron expression.
         </p>
 
         <div className={styles.fieldRow}>
@@ -161,7 +161,6 @@ export function WebhookForm({
               onChange={(e) => patch({ trigger_mode: e.target.value as WebhookTriggerMode })}
             >
               <option value="event">Event-driven (action trigger)</option>
-              <option value="schedule">Cron schedule (time-based)</option>
               <option value="scheduled_digest">Scheduled digest (batched events on cron)</option>
             </select>
           </div>
@@ -219,7 +218,7 @@ export function WebhookForm({
           </div>
         )}
 
-        {(draft.trigger_mode === 'schedule' || draft.trigger_mode === 'scheduled_digest') && (
+        {draft.trigger_mode === 'scheduled_digest' && (
           <WebhookScheduleEditor
             cron={draft.cron}
             timezone={draft.timezone}
@@ -229,35 +228,31 @@ export function WebhookForm({
         )}
       </div>
 
-      {draft.trigger_mode !== 'schedule' && (
-        <>
-          <div className={styles.cardSection}>
-            <h3 className={styles.sectionTitle}>Subscribed Events</h3>
-            <p className={styles.sectionHint}>
-              Choose which CMS domain actions fire this webhook.
-            </p>
-            <WebhookEventsPicker
-              value={draft.events}
-              disabled={disabled || busy}
-              onChange={(events) => patch({ events })}
-            />
-          </div>
+      <div className={styles.cardSection}>
+        <h3 className={styles.sectionTitle}>Subscribed Events</h3>
+        <p className={styles.sectionHint}>
+          Choose which CMS domain actions fire this webhook.
+        </p>
+        <WebhookEventsPicker
+          value={draft.events}
+          disabled={disabled || busy}
+          onChange={(events) => patch({ events })}
+        />
+      </div>
 
-          <div className={styles.cardSection}>
-            <h3 className={styles.sectionTitle}>Scope Filters</h3>
-            <p className={styles.sectionHint}>
-              Restrict event matching to specific projects, environments, or collections.
-            </p>
-            <WebhookScopePicker
-              scopes={draft.scopes}
-              projects={projects}
-              environments={environments}
-              disabled={disabled || busy}
-              onChange={(scopes) => patch({ scopes })}
-            />
-          </div>
-        </>
-      )}
+      <div className={styles.cardSection}>
+        <h3 className={styles.sectionTitle}>Scope Filters</h3>
+        <p className={styles.sectionHint}>
+          Restrict event matching to specific projects, environments, or collections.
+        </p>
+        <WebhookScopePicker
+          scopes={draft.scopes}
+          projects={projects}
+          environments={environments}
+          disabled={disabled || busy}
+          onChange={(scopes) => patch({ scopes })}
+        />
+      </div>
 
       <div className={styles.cardSection}>
         <h3 className={styles.sectionTitle}>Custom Headers, Signing & Retry Policy</h3>

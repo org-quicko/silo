@@ -5726,7 +5726,6 @@
                             "type": "string",
                             "enum": [
                                 "event",
-                                "schedule",
                                 "scheduled_digest"
                             ]
                         }
@@ -10492,7 +10491,6 @@
                         "type": "string",
                         "enum": [
                             "event",
-                            "schedule",
                             "scheduled_digest"
                         ],
                         "default": "event"
@@ -10597,7 +10595,6 @@
                         "type": "string",
                         "enum": [
                             "event",
-                            "schedule",
                             "scheduled_digest"
                         ]
                     },
@@ -10736,7 +10733,6 @@
                         "type": "string",
                         "enum": [
                             "event",
-                            "schedule",
                             "scheduled_digest"
                         ]
                     },

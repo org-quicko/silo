@@ -1034,7 +1034,6 @@ export class WebhookService implements WebhookEventSink {
     if (query.enabled !== undefined && record.enabled !== query.enabled) return false;
     if (query.trigger && record.trigger_mode !== query.trigger) return false;
     if (query.project || query.env || query.collection) {
-      if (record.trigger_mode === "schedule") return false;
       if (
         !WebhookScopeFilters.matches(record.scopes, {
           ...(query.project ? { project: query.project } : {}),

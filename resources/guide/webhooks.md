@@ -1,16 +1,14 @@
 # Webhooks
 
-> Configure outbound signed HTTP webhooks triggered by CMS actions, debounced bursts, or recurring cron schedules.
+> Configure outbound signed HTTP webhooks triggered by CMS actions, debounced bursts, or scheduled digests on a cron schedule.
 
 ## Trigger Modes
 
 1. **`event` (Action-triggered)**
    - Set `debounce_ms = 0` (default) to deliver each matching action event immediately.
    - Set `debounce_ms >= 500` (up to `300000`) and optional `max_wait_ms` (up to `3600000`) to coalesce rapid edits into a single `webhook.digest` delivery.
-2. **`schedule` (Cron-triggered)**
-   - Fires on a 5-field POSIX cron expression (plus `@hourly`, `@daily`, `@weekly`, `@monthly`) in an IANA `timezone` (`UTC` default) emitting `webhook.scheduled`.
-3. **`scheduled_digest` (Scheduled Batch)**
-   - Accumulates matching action events and emits a `webhook.digest` on each cron tick — automatically skipping idle intervals when `event_count === 0`.
+2. **`scheduled_digest` (Scheduled Batch)**
+   - Accumulates matching action events and emits a `webhook.digest` on each 5-field POSIX cron tick (`@hourly`, `@daily`, `@weekly`, `@monthly`, with IANA `timezone`) — automatically skipping idle intervals when `event_count === 0`.
 
 ## Event Subscriptions
 

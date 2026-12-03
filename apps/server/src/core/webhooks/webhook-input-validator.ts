@@ -137,7 +137,6 @@ export class WebhookInputValidator {
     WebhookInputValidator.assertTriggerInvariants({
       trigger_mode: triggerMode,
       events,
-      scopes,
       debounce_ms: debounceMs,
       schedule,
     });
@@ -283,7 +282,6 @@ export class WebhookInputValidator {
     WebhookInputValidator.assertTriggerInvariants({
       trigger_mode: triggerMode,
       events,
-      scopes,
       debounce_ms: debounceMs,
       schedule,
     });
@@ -352,7 +350,6 @@ export class WebhookInputValidator {
     WebhookInputValidator.assertTriggerInvariants({
       trigger_mode: triggerMode,
       events,
-      scopes,
       debounce_ms: debounceMs,
       schedule,
     });
@@ -388,7 +385,6 @@ export class WebhookInputValidator {
   private static assertTriggerInvariants(input: {
     trigger_mode: WebhookTriggerMode;
     events: readonly string[];
-    scopes: readonly unknown[];
     debounce_ms: number;
     schedule: { cron: string; timezone: string } | null;
   }): void {
@@ -398,22 +394,6 @@ export class WebhookInputValidator {
       }
       if (input.schedule !== null) {
         throw new ValidationError('trigger_mode "event" cannot set schedule');
-      }
-      return;
-    }
-
-    if (input.trigger_mode === "schedule") {
-      if (!input.schedule) {
-        throw new ValidationError('trigger_mode "schedule" requires schedule');
-      }
-      if (input.events.length > 0) {
-        throw new ValidationError('trigger_mode "schedule" must not declare events');
-      }
-      if (input.scopes.length > 0) {
-        throw new ValidationError('trigger_mode "schedule" must not declare scopes');
-      }
-      if (input.debounce_ms > 0) {
-        throw new ValidationError('trigger_mode "schedule" cannot set debounce_ms');
       }
       return;
     }
@@ -474,8 +454,8 @@ export class WebhookInputValidator {
   }
 
   private static parseTriggerMode(value: unknown): WebhookTriggerMode {
-    if (value === "event" || value === "schedule" || value === "scheduled_digest") return value;
-    throw new ValidationError('trigger_mode must be "event", "schedule", or "scheduled_digest"');
+    if (value === "event" || value === "scheduled_digest") return value;
+    throw new ValidationError('trigger_mode must be "event" or "scheduled_digest"');
   }
 
   private static parseDataMode(value: unknown): WebhookDataMode {

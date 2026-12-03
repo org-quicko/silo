@@ -85,7 +85,7 @@ one); `docs/` is the public Mintlify site.
   `_webhook_outbox`, `_webhook_buffers`, and `_webhook_deliveries` in
   `Scope.System`, supporting immediate action triggers (`entry`, `collection`,
   `project`, `environment`, `variable`, `media`, `settings`, `trash`, `transfer`),
-  debounced & scheduled digests, and 5-field POSIX cron schedules (`CronExpression`).
+  debounced digests, and cron-scheduled digests (`CronExpression` 5-field POSIX + IANA timezone).
   Transactions commit outbox rows atomically with entry/transfer writes on
   `AtomicStorage`; `WebhookHttpTransport` prevents DNS-rebinding SSRF and
   refuses redirects; `WebhookSigner` signs payloads with `Silo-Webhook-Signature`.

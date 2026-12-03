@@ -21,9 +21,6 @@ import { TopBar } from '../shell/TopBar'
 import styles from './Webhooks.module.css'
 
 function triggerSummary(hook: WebhookView): string {
-  if (hook.trigger_mode === 'schedule') {
-    return hook.schedule ? `cron: ${hook.schedule.cron}` : 'schedule'
-  }
   const ev = hook.events.length === 1 ? hook.events[0] : `${hook.events.length} events`
   if (hook.trigger_mode === 'scheduled_digest') {
     return `${ev} · digest (${hook.schedule?.cron ?? 'cron'})`
@@ -188,7 +185,6 @@ export function WebhooksView({
           >
             <option value="">All triggers</option>
             <option value="event">Event</option>
-            <option value="schedule">Schedule</option>
             <option value="scheduled_digest">Scheduled digest</option>
           </select>
           <select
