@@ -94,6 +94,28 @@ describe("Logger", () => {
     expect(await read(file)).toContain("silo_abc");
   });
 
+  /** The buffer is served over HTTP (D118), so the banner's root key must never reach it. */
+  test("raw output never reaches the in-memory buffer", async () => {
+    const logger = Logger.buffered("debug");
+    logger.raw("ROOT API KEY silo_abc\n");
+    logger.info("listening");
+    expect(logger.buffer.since(0, 10).records.map((record) => record.msg)).toEqual(["listening"]);
+  });
+
+  test("the buffer holds what passed the threshold, stamped with the line's own time", async () => {
+    const file = path.join(dir, "silo.log");
+    const logger = Logger.create(config({ file, level: "warn", format: "json" }));
+    logger.info("dropped");
+    logger.warn("kept", { count: 2 });
+    await logger.close();
+
+    const records = logger.buffer.since(0, 10).records;
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ seq: 1, level: "warn", msg: "kept", fields: { count: 2 } });
+    expect(JSON.parse((await read(file)).trim()).ts).toBe(records[0].ts);
+    expect(logger.level).toBe("warn");
+  });
+
   test("an unknown level falls back to info rather than logging nothing", async () => {
     const file = path.join(dir, "silo.log");
     const logger = Logger.create(config({ file, level: "verbose" }));

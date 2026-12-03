@@ -1,5 +1,6 @@
 import { ApiError } from '../api-error'
 import type { ImportResult } from '../types/import-result'
+import { NdjsonLines } from './ndjson-lines'
 
 /** One line of a transfer's progress stream. */
 export interface TransferProgress {
@@ -24,11 +25,8 @@ export class ProgressReader {
     response: Response,
     onProgress?: (progress: Progress) => void,
   ): Promise<Result> {
-    const reader = response.body?.getReader()
-    if (!reader) throw new ApiError(502, 'invalid_response', 'the server sent no progress stream')
+    if (!response.body) throw new ApiError(502, 'invalid_response', 'the server sent no progress stream')
 
-    const decoder = new TextDecoder()
-    let buffered = ''
     let result: Result | null = null
 
     const take = (line: string) => {
@@ -54,15 +52,7 @@ export class ProgressReader {
       }
     }
 
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buffered += decoder.decode(value, { stream: true })
-      const lines = buffered.split('\n')
-      buffered = lines.pop() ?? ''
-      for (const line of lines) take(line)
-    }
-    take(buffered)
+    await NdjsonLines.read(response, take)
 
     if (!result) {
       // The stream ended without an answer, which means the connection died

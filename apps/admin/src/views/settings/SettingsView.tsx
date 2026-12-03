@@ -28,6 +28,7 @@ import { ProjectEnvironmentsPage } from './pages/ProjectEnvironmentsPage'
 import { ProjectGeneralPage } from './pages/ProjectGeneralPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { AiAssistantsPage } from '../ai-assistants/AiAssistantsPage'
+import { LogsPage } from '../logs/LogsPage'
 import styles from './SettingsView.module.css'
 
 interface SettingsViewProps {
@@ -354,6 +355,12 @@ export function SettingsView({ server, servers, route, onUpdateServer, onDeleteS
 
         {route.view === 'server-settings' && route.section === 'configuration' && (
           <ConfigurationPage server={server} claims={claims} />
+        )}
+
+        {/* Keyed on the server, so switching servers never carries one log's
+            lines, cursor or open follow into the other's page. */}
+        {route.view === 'server-settings' && route.section === 'logs' && (
+          <LogsPage key={`${serverId}/${url}/${apiKey}`} server={server} claims={claims} />
         )}
 
         {route.view === 'server-settings' && route.section === 'appearance' && (

@@ -24,7 +24,7 @@ silo/
       commands/                # serve-command.ts, keys-command.ts, export-command.ts, import-command.ts
     config/                    # Config + sub-shapes (incl. LogConfig), ConfigLoader
     logging/                   # Logger, LogLevel(s), LogSink + ConsoleSink/FileSink,
-                               #   LogLocation, LogTail
+                               #   LogLocation, LogTail, LogBuffer + LogRecord (D118)
     runtime/                   # Process lifecycle (D25): RunState, RunFile, Daemon,
                                #   ListenAddress, BootId (D82)
     core/

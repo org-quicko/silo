@@ -94,6 +94,7 @@ export class ClaimWords {
     [Claims.TrashPurge]: 'permanently delete trashed items',
     [Claims.AuditRead]: 'read the authority trail',
     [Claims.ObservabilityRead]: 'read aggregate server health and API metrics',
+    [Claims.LogsRead]: 'read the server log',
     [Claims.HttpRoute]: 'serve its own HTTP routes',
   }
 

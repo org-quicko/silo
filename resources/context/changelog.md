@@ -4,6 +4,38 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **The server log in the admin (D118, 2026-12-03).** `LogBuffer`
+  (`apps/server/src/logging/`) keeps the last 2000 lines that passed `[log]
+  level` as structured `LogRecord`s — `seq`, `ts`, `level`, `msg` cut at 1024
+  characters, a detached `fields` cut at 4096 characters of JSON — filled by
+  `Logger.emit` after the sinks, with the timestamp the console or file line
+  carries; `Logger.raw` (the bootstrap banner and its root key) never reaches
+  it. `Logger` gains `buffer`, `level` and `Logger.buffered(level)` for tests
+  and embedders. `GET /api/logs` (`LogsRoutes`, claim `logs:read`) answers a
+  JSON page after `after` (`boot`, `level`, `limit`), or with `Accept:
+  application/x-ndjson` a pull-based follow (`LogStream`): `hello`, the
+  backlog, each new line, `heartbeat` after 15 s, `gap` when a reader fell a
+  whole buffer behind; eight at once, then `429 too_many_streams`. A follow
+  calls `server.timeout(request, 0)`, because on Bun 1.4.5 a streaming
+  response is cut at `idle_timeout` even while it writes every second —
+  measured, and true of the transfer progress stream as well, which this
+  change does not touch. `logs:read` joins the fixed claims (`@silo/shared`),
+  carried by no preset but root; `llms.txt`, `openapi.json` (`getLogs`,
+  `LogRecord`, `LogPage`, `LogStreamLine`), both HTTP API docs, the claims
+  guide and the public claims pages say so, and the TypeScript, Java and Dart
+  route inventories list the route as an operator surface. In the admin,
+  Settings → Logs (`views/logs/`): `LogsApi.follow`, `NdjsonLines` (now also
+  under `ProgressReader`), `LogFollower` (reconnects from its cursor with
+  backoff, drops a connection silent for three heartbeats, stops on 401/403),
+  `useLogStream` (one commit per animation frame, 5000 lines kept, closed
+  while paused or the tab is hidden — `usePageVisible`), `LogViewer`/`LogRow`
+  over `LogWindow` (fixed 24 px rows, only those in view render, the tail
+  followed only at the bottom, the top row held in place otherwise), a level
+  filter sent to the server, a deferred search over the lines held, a JSON
+  detail per row, and an NDJSON download (`LogDownload`). `apps/admin/.gitignore`
+  ignored any folder named `logs` (the Vite template's rule), which hid
+  `src/views/logs/` from git; it is anchored to `/logs` now.
+
 - **Media write claims per folder (D117, 2026-12-03).** `media:<folder>:create`,
   `:delete` and `:replace` confine a media write to a folder and everything
   beneath it, matched on whole segments. The plain `media:create`,

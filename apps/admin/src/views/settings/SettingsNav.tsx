@@ -8,6 +8,7 @@ import {
   KeyRound,
   Layers,
   Plug,
+  ScrollText,
   Palette,
   Server as ServerIcon,
   SlidersHorizontal,
@@ -168,6 +169,12 @@ export function SettingsNav({
             icon={<FileCog size={15} />}
             title="Configuration"
             active={serverSection === 'configuration'}
+          />
+          <SettingsNavItem
+            to={Routes.serverSettings(serverId, 'logs')}
+            icon={<ScrollText size={15} />}
+            title="Logs"
+            active={serverSection === 'logs'}
           />
           <SettingsNavItem
             to={Routes.serverSettings(serverId, 'plugins')}

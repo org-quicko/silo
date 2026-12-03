@@ -76,6 +76,7 @@ export class DocumentTitle {
     transfer: 'Data Transfer',
     'media-storage': 'Media Library',
     configuration: 'Configuration',
+    logs: 'Logs',
     plugins: 'Plugins',
     plugin: 'Plugins',
     connection: 'Connection',

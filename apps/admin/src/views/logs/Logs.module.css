@@ -1,0 +1,209 @@
+/* Settings → Logs. The page is a column so the log can take whatever height
+   the content column leaves; every row is one fixed-height line, which is
+   what lets LogViewer render only the rows in view (LogWindow.RowHeight). */
+
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
+.note {
+  margin: 0 0 12px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.note a { color: var(--accent); text-decoration: none; }
+.note a:hover { text-decoration: underline; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* ColumnSearch in a page toolbar, as the Trash page places it. */
+.toolbar .search {
+  flex: 0 1 280px;
+  min-width: 180px;
+  margin: 0;
+  border-color: var(--line-2);
+  background: var(--panel);
+}
+
+.toolbar .search input { height: 28px; }
+
+.grow { flex: 1; }
+
+.viewer {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.scroller {
+  position: relative;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+}
+
+.scroller:focus-visible { box-shadow: inset 0 0 0 1px var(--accent-line); }
+
+.rows { position: relative; }
+
+.row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.row:hover { background: var(--panel-2); }
+.row:focus-visible { outline: 1px solid var(--accent-line); outline-offset: -1px; }
+.row_warn { background: color-mix(in srgb, var(--warn) 5%, transparent); }
+.row_error { background: color-mix(in srgb, var(--bad) 7%, transparent); }
+.row.selected { background: var(--accent-soft); }
+
+.time { flex: none; color: var(--text-4); }
+
+.level {
+  flex: none;
+  width: 40px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.debug { color: var(--text-4); }
+.info { color: var(--accent); }
+.warn { color: var(--warn); }
+.error { color: var(--bad); }
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.fields { margin-left: 10px; color: var(--text-3); }
+
+.marker {
+  justify-content: center;
+  color: var(--text-3);
+  cursor: default;
+  font-family: var(--font-ui);
+  font-style: italic;
+}
+
+.marker:hover { background: transparent; }
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--text-3);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  text-align: center;
+}
+
+.newer {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--panel-3);
+  color: var(--accent);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+
+.newer:hover { background: var(--accent-soft); }
+
+.detail {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.detailHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.detailSeq { color: var(--text-4); }
+
+.detailBody {
+  max-height: 240px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.iconButton:hover { background: var(--panel-2); color: var(--text); }
+
+@media (max-width: 640px) {
+  .toolbar .search { flex: 1 1 100%; }
+  .time { display: none; }
+}

@@ -1,6 +1,7 @@
 import type { LogConfig } from "../config/log-config";
 import { ConsoleSink } from "./console-sink";
 import { FileSink } from "./file-sink";
+import { LogBuffer } from "./log-buffer";
 import type { LogLevel } from "./log-level";
 import { LogLevels } from "./log-level";
 import type { LogSink } from "./log-sink";
@@ -30,14 +31,18 @@ export class Logger {
    *  `[log] file` and the rotation settings are marked `restart` and these are
    *  not. */
   private threshold: number;
+  private levelName: string;
   private json: boolean;
   private logRequests = false;
   private readonly interactive: boolean;
   readonly file?: string;
+  /** The last lines logged, for `GET /api/logs` (D118). Holds only what passed the threshold. */
+  readonly buffer = new LogBuffer();
 
-  private constructor(sinks: LogSink[], threshold: number, json: boolean, interactive: boolean, file?: string) {
+  private constructor(sinks: LogSink[], level: string, json: boolean, interactive: boolean, file?: string) {
     this.sinks = sinks;
-    this.threshold = threshold;
+    this.threshold = LogLevels.threshold(level);
+    this.levelName = Logger.levelName(level);
     this.json = json;
     this.interactive = interactive;
     this.file = file;
@@ -54,7 +59,7 @@ export class Logger {
     }
     const logger = new Logger(
       sinks,
-      LogLevels.threshold(config.level),
+      config.level,
       config.format === "json",
       !target && process.stdout.isTTY === true,
       target
@@ -66,7 +71,18 @@ export class Logger {
   /** A logger that drops everything — the default for tests and for embedders
    *  that only want the Hono app. */
   static silent(): Logger {
-    return new Logger([], Number.POSITIVE_INFINITY, false, false, undefined);
+    return new Logger([], LogLevels.Silent, false, false, undefined);
+  }
+
+  /** A logger with no console or file, keeping lines at `level` and above in
+   *  its buffer only — for tests and embedders that read the log over the API. */
+  static buffered(level = "debug"): Logger {
+    return new Logger([], level, false, false, undefined);
+  }
+
+  /** The threshold in force, by name: what the buffer, and so the Logs page, can hold. */
+  get level(): string {
+    return this.levelName;
   }
 
   /**
@@ -100,6 +116,7 @@ export class Logger {
    */
   apply(config: LogConfig): void {
     this.threshold = LogLevels.threshold(config.level);
+    this.levelName = Logger.levelName(config.level);
     this.json = config.format === "json";
     this.logRequests = config.requests === true;
   }
@@ -122,28 +139,36 @@ export class Logger {
 
   /** Writes a pre-rendered block (the bootstrap banner) verbatim, past the
    *  level threshold — a credential shown exactly once is not a log line and
-   *  must not be filtered away by `[log] level`. */
+   *  must not be filtered away by `[log] level`. It never reaches `buffer`:
+   *  the banner holds the root key, and the buffer is served over HTTP. */
   raw(text: string): void {
     for (const sink of this.sinks) sink.writeRaw(text);
   }
 
   private emit(level: LogLevel, message: string, fields?: Record<string, unknown>): void {
     if (LogLevels.rank(level) < this.threshold) return;
-    const line = this.json ? Logger.jsonLine(level, message, fields) : Logger.textLine(level, message, fields);
+    const ts = new Date().toISOString();
+    const line = this.json ? Logger.jsonLine(ts, level, message, fields) : Logger.textLine(ts, level, message, fields);
     for (const sink of this.sinks) sink.write(line, level);
+    this.buffer.append(level, message, fields, ts);
   }
 
-  private static jsonLine(level: LogLevel, message: string, fields?: Record<string, unknown>): string {
-    return JSON.stringify({ ts: new Date().toISOString(), level, msg: message, ...(fields ?? {}) });
+  /** The configured level as the buffer reports it; an unknown name means `info`, as the threshold does. */
+  private static levelName(level: string): string {
+    return level === LogLevels.Silent || LogLevels.isLevel(level) ? level : "info";
   }
 
-  private static textLine(level: LogLevel, message: string, fields?: Record<string, unknown>): string {
+  private static jsonLine(ts: string, level: LogLevel, message: string, fields?: Record<string, unknown>): string {
+    return JSON.stringify({ ts, level, msg: message, ...(fields ?? {}) });
+  }
+
+  private static textLine(ts: string, level: LogLevel, message: string, fields?: Record<string, unknown>): string {
     const tail = fields
       ? Object.entries(fields)
           .map(([key, value]) => ` ${key}=${Logger.textValue(value)}`)
           .join("")
       : "";
-    return `${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ${message}${tail}`;
+    return `${ts} ${level.toUpperCase().padEnd(5)} ${message}${tail}`;
   }
 
   /** Quotes only what would otherwise break `key=value` scanning, so the common

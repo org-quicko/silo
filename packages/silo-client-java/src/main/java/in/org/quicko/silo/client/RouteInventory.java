@@ -92,6 +92,7 @@ public final class RouteInventory {
     reasons.put("DELETE /api/keys/:id", "keys and claims are an operator surface");
     reasons.put("GET /api/audit", "an operator surface");
     reasons.put("GET /api/observability", "an operator surface");
+    reasons.put("GET /api/logs", "the server log is an operator surface");
     reasons.put("GET /api/settings", "an operator surface");
     reasons.put("PUT /api/settings/:table", "an operator surface");
     reasons.put("GET /api/export", "transfer is an operator surface");

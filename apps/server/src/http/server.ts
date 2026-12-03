@@ -185,7 +185,8 @@ export class SiloServer {
       this.mediaStorage,
       this.mediaPolicy,
       this.settings,
-      this.observability
+      this.observability,
+      this.logger
     );
 
     // MCP over HTTP (D86). After the route table, because every tool call is

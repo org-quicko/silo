@@ -23,7 +23,9 @@ import { ExtRoutes } from "./ext-routes";
 import { AuditRoutes } from "./audit-routes";
 import { TrashRoutes } from "./trash-routes";
 import { ObservabilityRoutes } from "./observability-routes";
+import { LogsRoutes } from "./logs-routes";
 import type { Observability } from "../../observability";
+import type { Logger } from "../../logging/logger";
 
 /**
  * Composes all route modules onto the app. Ordering matters for Hono's
@@ -42,7 +44,8 @@ export class RouteManager {
     mediaStorage: MediaStorageSupervisor,
     mediaPolicy: MediaPolicySupervisor,
     settings: ConfigSupervisor,
-    observability: Observability
+    observability: Observability,
+    logger: Logger
   ) {
     SessionRoutes.register(app, service);
     // Plugin *management* (D34/D38/D39), registered before the scoped param
@@ -55,6 +58,7 @@ export class RouteManager {
     AuditRoutes.register(app, service);
     TrashRoutes.register(app, service);
     ObservabilityRoutes.register(app, observability);
+    LogsRoutes.register(app, logger);
     SettingsRoutes.register(app, settings);
     KeysRoutes.register(app, service);
     WebhookRoutes.register(app, service);

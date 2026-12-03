@@ -82,6 +82,7 @@ SERVER
   Data Transfer                                  archive and direct server copy, whole or scoped
   Media Library                                  where uploads are stored, where their URLs point, what may be uploaded (D45, D46)
   Configuration                                  the rest of silo.toml: logging, search, validation, auth (D47)
+  Logs                                           the server's last 2000 log lines, followed live (D118)
   Plugins                                        every plugin with a record; one page each (D40)
   Connection                                     endpoint, the live instance, forget this server
 PROJECTS
@@ -273,6 +274,8 @@ Two cards are deliberately less than editable: `[storage]` is reported and never
 written, because changing it names a different instance rather than configuring
 this one, and `[auth] disabled` offers only the direction that turns
 authentication back on.
+
+**Logs** follows `GET /api/logs` (D118) and is built so a busy log cannot choke the tab. Lines come off one `fetch` stream (`LogFollower`; `EventSource` cannot send the key's header) and are committed at most once per animation frame, so a burst is one render. The page keeps the newest 5000 and renders only the rows in view: every row is one fixed-height line (`LogWindow.RowHeight`), so the visible range is arithmetic, and a row is memoised so an arriving line does not re-render the ones on screen. The view follows the newest line only while scrolled to the bottom; scrolling up holds the top row in place while lines arrive and old ones are trimmed, and a pill counts what is newer. Pause, a level change and a hidden tab all close the connection, and resuming reconnects after the last `seq` read, so the server's buffer fills the gap (or a `gap` row says how much it could not). Search runs over the lines already held, deferred; the level is a server parameter, so it also thins the stream. A row opens its full JSON below the log. The note above the log says what the buffer can hold — its size, `[log] level`, whether requests are logged — because that bounds what the page can show, and links to Configuration to change it.
 
 **Appearance** is client-only state — `ThemeManager` persists it to `localStorage`, never to a server, so the choice follows the browser rather than the instance. Three things compose: a **colour mode** (light/dark/system, the last resolved live against `prefers-color-scheme`), a **theme** (an accent paired with the sidebar tint it was designed alongside — `--sidebar`/`--sidebar-hover`, distinct from the main content's `--panel`/`--panel-2` so a theme can read as more than a hue swap), and a **font**. Dark mode's per-theme sidebar hex applies as-is; light mode instead washes the sidebar from whatever accent is active, because hand-tuning a light-mode pair for every theme would double the palette for no visual gain light mode doesn't already get by deriving it. Picking a custom accent hex keeps the last theme's sidebar and labels the bundle `Custom`, matching how picking a font or a mode leaves the other two alone. The theme gallery groups **Featured** (duotone hero bundles), **Single colour**, and **Vision assistive** (colour-blind-safe accent/sidebar pairs) — the grouping is presentation only, every entry is the same `ThemePreset` shape.
 

@@ -12,11 +12,11 @@ A minimal, self-hostable headless CMS. You define collections with JSON Schema
 and get generated admin forms and a CRUD API. You can move all the data
 anywhere with export/import. What sets it apart is **portability**: standard
 schemas, pluggable storage, and one command to clone an instance. The vision
-and every decision (D1–D117) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+and every decision (D1–D118) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## Where things stand
 
-*Last updated: 2026-11-30. Version 1.7.0 (root `package.json`, D28).*
+*Last updated: 2026-12-03. Version 1.7.0 (root `package.json`, D28).*
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
@@ -50,7 +50,8 @@ one); `docs/` is the public Mintlify site.
   preconditions (`AtomicStorage`, D107); the fs adapter cannot.
 - **Auth.** API keys with claims (`collections:<p>/<e>/<name>:<perm>`, prefix
   segments like `acme-*`, D64; media writes per folder,
-  `media:<folder>:<perm>`, D117). A root key is printed at first boot. Keys are
+  `media:<folder>:<perm>`, D117). Reading the server log needs `logs:read`,
+  which no preset but root carries (D118). A root key is printed at first boot. Keys are
   editable (D63). [resources/guide/claims.md](resources/guide/claims.md) has
   the grammar.
 - **Media.** A catalog (`_media`) over fs or S3 blob storage (D23, D45).
@@ -119,6 +120,12 @@ one); `docs/` is the public Mintlify site.
   editable from the admin, which says when a restart is owed (D45–D47, D50).
   [resources/guide/configuration.md](resources/guide/configuration.md) lists
   every setting.
+- **Logs (D118).** The last 2000 lines the server logged stay in memory
+  (`LogBuffer`, never the bootstrap banner) and `GET /api/logs` serves them as
+  a page or a live NDJSON follow: pull-based, eight followers at most, each
+  lifting the listener's idle timeout for itself. Settings → Logs follows it
+  with `fetch`, one render per frame, only the rows in view. The console or
+  `[log] file` stays the record.
 - **API surface.** REST under `/api`
   ([resources/openapi.json](resources/openapi.json) is hand-written, kept in
   step by hand, and served openly at `GET /openapi.json`), MCP at
@@ -170,8 +177,11 @@ one); `docs/` is the public Mintlify site.
   are in [milestones.md](resources/design/milestones.md) §12.
   [IDEAS.md](IDEAS.md) holds loose ideas.
 
-**Most recent changes:** media write claims can be confined to a folder
-(D117): `media:<folder>:<create|delete|replace>` in the shared claim grammar
+**Most recent changes:** the server log can be read in the admin (D118):
+`LogBuffer` keeps the last 2000 lines, `GET /api/logs` serves them as a page
+or a live NDJSON follow behind a new root-only `logs:read`, and Settings →
+Logs follows it without choking on a busy log. Before that, media write claims
+can be confined to a folder (D117): `media:<folder>:<create|delete|replace>` in the shared claim grammar
 (`ParsedClaim` kind `media`, `MediaFolderPath`, `MediaFolderClaimReach`), every
 media write route checking where it lands (`MediaAuthority`), a
 `media.folder.rename` audit event (`MediaFolderGrantAudit`), folder-aware

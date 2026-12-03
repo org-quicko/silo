@@ -62,6 +62,7 @@ abstract final class RouteInventory {
     'DELETE /api/keys/:id': 'keys and claims are an operator surface',
     'GET /api/audit': 'an operator surface',
     'GET /api/observability': 'an operator surface',
+    'GET /api/logs': 'the server log is an operator surface',
     'GET /api/settings': 'an operator surface',
     'PUT /api/settings/:table': 'an operator surface',
     'GET /api/export': 'transfer is an operator surface',

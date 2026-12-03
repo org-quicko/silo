@@ -24,7 +24,7 @@ function adoptLegacySort(sort: string): string {
  * (`/api/projects/{project}/environments/{env}/…`), with `settings` as the
  * tail — so a workspace URL becomes its settings URL by swapping that tail:
  *
- *   /servers/:sid/settings/{keys,keys/new,webhooks,webhooks/new,transfer,connection,appearance,media-storage,configuration,ai-assistants}
+ *   /servers/:sid/settings/{keys,keys/new,webhooks,webhooks/new,transfer,connection,appearance,media-storage,configuration,logs,ai-assistants}
  *   /servers/:sid/settings/webhooks/:id
  *   /servers/:sid/settings/plugins[/:name]
  *   /servers/:sid/projects/:project/settings/{general,environments}
@@ -308,6 +308,7 @@ export class Routes {
       section === 'appearance' ||
       section === 'media-storage' ||
       section === 'configuration' ||
+      section === 'logs' ||
       section === 'ai-assistants'
     ) {
       return { view: 'server-settings', serverId, section }

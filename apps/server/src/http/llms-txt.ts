@@ -47,7 +47,7 @@ export class LlmsTxt {
       "- Collections: `collections:<project>/<env>/<collection>:<perm>` where each scope segment supports `*` or a `prefix*` (min 3 literal chars before `*`), and `<perm>` is one of `create`, `delete`, `schema:read`, `schema:update`, `access:update`, `entries:create`, `entries:read`, `entries:update`, `entries:delete`",
       "- Media: `media:create`, `media:delete`, `media:replace`, `media:purge`, `media:configure` (media catalog and asset reads require no claim). `media:<folder>:create|delete|replace` confines a write to one folder and its subfolders, e.g. `media:/marketing:create`",
       "- Keys & Transfer: `keys:read`, `keys:create`, `keys:revoke`, `keys:export`, `keys:import`, `transfer:export`, `transfer:import`, `transfer:copy`",
-      "- Operations & Plugins: `plugins:read`, `plugins:configure`, `plugins:grant`, `plugins:enable`, `audit:read`, `observability:read`, `settings:configure`, `trash:purge`, `http:route`",
+      "- Operations & Plugins: `plugins:read`, `plugins:configure`, `plugins:grant`, `plugins:enable`, `audit:read`, `observability:read`, `logs:read`, `settings:configure`, `trash:purge`, `http:route`",
       "",
       "Anonymous HTTP reads work for collections whose schema does not set `\"x-silo-auth\": true`, media catalog reads (`/api/media*`), `/media/{id}`, `/api/health`, `/openapi.json`, `/mcp`, and `/llms.txt`. Once an API key is presented on `/api/*`, its claims become the visibility boundary even for public collections.",
       "",

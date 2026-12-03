@@ -76,6 +76,7 @@ Present a key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
 | `POST` | `/api/webhooks/{id}/deliveries/{deliveryId}/cancel` | cancel a pending, retrying, or in-flight delivery (`webhooks:manage` + reach) |
 | `GET` | `/api/audit` | who changed what authority, and when |
 | `GET` | `/api/observability` | aggregate API traffic, errors, latency, process resources, local storage, and the database pool and TLS mode when the driver is `postgres` (`observability:read`) |
+| `GET` | `/api/logs` | the server's last 2000 log lines; `?after=&boot=&level=&limit=`, or `Accept: application/x-ndjson` to follow live (`logs:read`, root only by preset) |
 | `GET` / `POST` | `/api/media` | list / upload media. An upload needs `media:create` in the destination `folder`: the plain claim, or `media:<folder>:create` for that folder or one above it |
 | `GET` | `/api/media/extensions` | the file extensions the library actually holds, for the Type filter |
 | `GET` | `/api/media/stats` | file, byte and folder totals for the whole library, split by type (image, video, audio, document, other). Needs no key |
