@@ -4,6 +4,7 @@ import { TrashApi } from './clients/trash-api'
 import { CollectionsApi } from './clients/collections-api'
 import { EntriesApi } from './clients/entries-api'
 import { KeysApi } from './clients/keys-api'
+import { LogsApi } from './clients/logs-api'
 import { MediaApi } from './clients/media-api'
 import { PluginsApi } from './clients/plugins-api'
 import { PreparedTransferApi } from './clients/prepared-transfer-api'
@@ -38,6 +39,8 @@ export class SiloApi {
   readonly preparedTransfers = new PreparedTransferApi(this.transport)
   readonly plugins = new PluginsApi(this.transport)
   readonly audit = new AuditApi(this.transport)
+  /** The server's recent log, followed live (D118). */
+  readonly logs = new LogsApi(this.transport)
   /** What a delete left behind, and the two ways out of it (D113). */
   readonly trash = new TrashApi(this.transport)
   readonly settings = new SettingsApi(this.transport)

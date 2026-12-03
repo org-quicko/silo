@@ -37,7 +37,7 @@ keys:read         keys:create       keys:revoke
 keys:export       keys:import
 plugins:read      plugins:grant     plugins:enable     plugins:configure
 audit:read        http:route        settings:configure  observability:read
-trash:purge
+trash:purge       logs:read
 webhooks:read     webhooks:manage
 transfer:export   transfer:import   transfer:copy
 ```
@@ -175,6 +175,14 @@ string, caller identity, request body, credential, content, or filesystem path.
 The `manage` and `root` presets carry it, and a plugin may be granted it. There
 is no write counterpart. Capacity at a remote provider is reported as
 unavailable rather than estimated.
+
+**`logs:read`** reads the server's own log through `GET /api/logs` and the
+admin's Settings → Logs page (D118): the last 2000 lines the process logged, as
+a page or followed live. Unlike `observability:read`, a log line carries exact
+request paths in every scope, key labels and ids, and free-form plugin and
+error text, so it is a claim of its own and **no preset carries it but
+`root`**. A plugin may be granted it. The bootstrap banner, which prints the
+root key, is never part of what it reads.
 
 **`http:route`** is the other plugin-shaped claim, beside `hooks:...`. It lets a
 plugin **be reached** at the routes its manifest declares. It grants no reach of

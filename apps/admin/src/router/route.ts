@@ -22,6 +22,8 @@ export type ServerSettingsSection =
   | 'media-storage'
   /** The rest of `silo.toml`: logging, search, schema validation, auth (D47). */
   | 'configuration'
+  /** The server's recent log, followed live (D118). */
+  | 'logs'
   /** Client-specific guidance for the current saved connection's MCP access. */
   | 'ai-assistants'
   /** The project index: every project on the instance, and creating one. */

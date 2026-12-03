@@ -131,6 +131,16 @@ export class ClaimVocabulary {
   static readonly ObservabilityRead = "observability:read";
 
   /**
+   * Reading the server's recent log lines (D118) — `GET /api/logs`.
+   *
+   * Not `observability:read`'s sibling in what it shows: a log line carries the
+   * exact path of every scope, key labels and ids, and free-form plugin and
+   * error text, none of which can be folded to the caller's reach the way D99
+   * folds metrics. Carried by no preset but `root`.
+   */
+  static readonly LogsRead = "logs:read";
+
+  /**
    * Reading webhook configurations and delivery history (D116).
    *
    * Carried by `manage` and `root`. Routes additionally enforce per-webhook
@@ -214,6 +224,7 @@ export class ClaimVocabulary {
     [ClaimVocabulary.TrashPurge]: true,
     [ClaimVocabulary.AuditRead]: true,
     [ClaimVocabulary.ObservabilityRead]: true,
+    [ClaimVocabulary.LogsRead]: true,
     [ClaimVocabulary.WebhooksRead]: true,
     [ClaimVocabulary.WebhooksManage]: true,
     [ClaimVocabulary.HttpRoute]: true,

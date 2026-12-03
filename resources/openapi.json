@@ -5240,6 +5240,108 @@
                 }
             }
         },
+        "/api/logs": {
+            "get": {
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "The server's recent log lines, as a page or followed live",
+                "description": "A window onto the last lines this server process logged (D118): an\nin-memory buffer of the newest 2000 lines that passed `[log] level`,\nnot the log itself, which stays the console or `[log] file`. Each line\nis kept as logged, its message cut at 1024 characters and its fields\nat 4096 characters of JSON. The bootstrap banner is never in it.\n\nPlain JSON answers one page after `after`, oldest first. With\n`Accept: application/x-ndjson` the answer is a stream that stays open\ninstead: a `hello` line, the backlog after `after`, each new line as it\nis logged, a `heartbeat` after 15 seconds without one, and a `gap`\nline counting lines that left the buffer before this reader got to\nthem. A reader that falls behind costs the server one batch, never a\nqueue. At most 8 streams are open at once; past that a stream is\nrefused with 429. A stream lifts the listener's idle timeout for its\nown connection only.\n\nResume after a drop with the last `seq` read as `after` and the\n`boot` it came from; a `boot` that is not this process's reads from\nthe start. Lines carry exact paths, key labels and ids, and free-form\nplugin and error text, so this asks for its own claim, `logs:read`,\nwhich no preset but root carries.\n",
+                "operationId": "getLogs",
+                "parameters": [
+                    {
+                        "name": "after",
+                        "in": "query",
+                        "required": false,
+                        "description": "Answer lines after this `seq`; 0 or absent for the whole buffer.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "boot",
+                        "in": "query",
+                        "required": false,
+                        "description": "The `boot` that `after` came from. Another process's `boot` resets `after` to 0.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "level",
+                        "in": "query",
+                        "required": false,
+                        "description": "Only lines at this level and above.",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "debug",
+                                "info",
+                                "warn",
+                                "error"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "description": "Most lines in a plain-JSON page; 0 or absent for the whole buffer. Ignored by a stream, which sends everything in batches.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2000
+                        }
+                    },
+                    {
+                        "name": "Accept",
+                        "in": "header",
+                        "required": false,
+                        "description": "`application/x-ndjson` follows the log live instead of answering one page.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of the buffer, or the live stream when NDJSON was asked for.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LogPage"
+                                }
+                            },
+                            "application/x-ndjson": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LogStreamLine"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "description": "8 log streams are already open on this server (`too_many_streams`).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/trash": {
             "get": {
                 "tags": [
@@ -10986,6 +11088,181 @@
                         "format": "date-time"
                     }
                 }
+            },
+            "LogRecord": {
+                "type": "object",
+                "description": "One line the server logged (D118).",
+                "required": [
+                    "seq",
+                    "ts",
+                    "level",
+                    "msg"
+                ],
+                "properties": {
+                    "seq": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Position in this process's log, from 1."
+                    },
+                    "ts": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "level": {
+                        "type": "string",
+                        "enum": [
+                            "debug",
+                            "info",
+                            "warn",
+                            "error"
+                        ]
+                    },
+                    "msg": {
+                        "type": "string",
+                        "description": "Cut at 1024 characters, with `…` appended."
+                    },
+                    "fields": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "description": "The line's fields. Over 4096 characters of JSON, `{\"truncated\": \"<the first 4096>…\"}`; fields JSON cannot encode, `{\"unserializable\": true}`."
+                    }
+                }
+            },
+            "LogPage": {
+                "type": "object",
+                "description": "One page of the log buffer, oldest first.",
+                "required": [
+                    "boot",
+                    "capacity",
+                    "level",
+                    "requests",
+                    "latest",
+                    "records",
+                    "dropped",
+                    "cursor"
+                ],
+                "properties": {
+                    "boot": {
+                        "type": "string",
+                        "description": "Names this server process; pass it back with `after`."
+                    },
+                    "capacity": {
+                        "type": "integer",
+                        "description": "How many lines the buffer keeps."
+                    },
+                    "level": {
+                        "type": "string",
+                        "description": "`[log] level` in force; quieter lines never reach the buffer."
+                    },
+                    "requests": {
+                        "type": "boolean",
+                        "description": "`[log] requests`: whether each HTTP request logs a line."
+                    },
+                    "latest": {
+                        "type": "integer",
+                        "description": "The newest `seq` logged, 0 before any."
+                    },
+                    "records": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LogRecord"
+                        }
+                    },
+                    "dropped": {
+                        "type": "integer",
+                        "description": "Lines after `after` that had already left the buffer."
+                    },
+                    "cursor": {
+                        "type": "integer",
+                        "description": "The `after` for the next page."
+                    }
+                }
+            },
+            "LogStreamLine": {
+                "description": "One line of a followed log. The first is always `hello`.",
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "required": [
+                            "type",
+                            "boot",
+                            "capacity",
+                            "level",
+                            "requests",
+                            "heartbeat_ms"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "hello"
+                            },
+                            "boot": {
+                                "type": "string",
+                                "description": "Names this server process; pass it back with `after`."
+                            },
+                            "capacity": {
+                                "type": "integer",
+                                "description": "How many lines the buffer keeps."
+                            },
+                            "level": {
+                                "type": "string",
+                                "description": "`[log] level` in force; quieter lines never reach the buffer."
+                            },
+                            "requests": {
+                                "type": "boolean",
+                                "description": "`[log] requests`: whether each HTTP request logs a line."
+                            },
+                            "heartbeat_ms": {
+                                "type": "integer",
+                                "description": "How long the stream stays silent before a `heartbeat`."
+                            }
+                        }
+                    },
+                    {
+                        "allOf": [
+                            {
+                                "type": "object",
+                                "required": [
+                                    "type"
+                                ],
+                                "properties": {
+                                    "type": {
+                                        "const": "record"
+                                    }
+                                }
+                            },
+                            {
+                                "$ref": "#/components/schemas/LogRecord"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "type",
+                            "dropped"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "gap"
+                            },
+                            "dropped": {
+                                "type": "integer",
+                                "description": "Lines that left the buffer before this reader got to them."
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "type"
+                        ],
+                        "properties": {
+                            "type": {
+                                "const": "heartbeat"
+                            }
+                        }
+                    }
+                ]
             }
         }
     }
