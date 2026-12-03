@@ -9,6 +9,7 @@ import { ModalError } from '../../components/modal/ModalError'
 import { ModalHeader } from '../../components/modal/ModalHeader'
 import { ModalIcon } from '../../components/modal/ModalIcon'
 import { FolderTreeRow } from './FolderTreeRow'
+import type { MediaAccess } from './media-access'
 import { MediaFolderTree } from './media-folder-tree'
 import { MediaPath } from './media-path'
 import { validateMove, type MoveSubject } from './use-media-move-flow'
@@ -26,13 +27,16 @@ interface Props {
   error: string
   onMove: (target: string) => void
   onClose: () => void
+  /** What the key may write where (D117): a destination the server would
+   *  refuse is offered disabled, with the reason. */
+  access?: MediaAccess
 }
 
 /** Where a move goes, browsed rather than typed (D66). A path field could
  *  name a folder that does not exist and could not say which ones refuse the
  *  items; the tree only offers what is there, and `validateMove` disables the
  *  rest with the reason on the row. */
-export function MoveToFolderDialog({ subject, currentFolder, folders, busy, error, onMove, onClose }: Props) {
+export function MoveToFolderDialog({ subject, currentFolder, folders, busy, error, onMove, onClose, access }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(MediaFolderTree.ancestors(currentFolder)))
 
@@ -45,7 +49,14 @@ export function MoveToFolderDialog({ subject, currentFolder, folders, busy, erro
         : `Move folder "${MediaPath.name(subject.folderPaths[0])}"`
       : `Move ${count} items`
 
-  const blockedReason = (path: string) => validateMove(subject, path).reason
+  const blockedReason = (path: string): string | undefined => {
+    const invalid = validateMove(subject, path).reason
+    if (invalid !== undefined) return invalid
+    if (access && !access.canMove(subject.assets, subject.folderPaths, path)) {
+      return 'This key cannot move these items there.'
+    }
+    return undefined
+  }
 
   const toggle = (path: string) => {
     setExpanded((open) => {

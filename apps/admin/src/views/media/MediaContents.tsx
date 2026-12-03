@@ -5,6 +5,7 @@ import { Checkbox } from '../../components/controls/Checkbox'
 import { LoadingState } from '../../components/feedback/LoadingState'
 import { FolderRow } from './FolderRow'
 import { FolderTile } from './FolderTile'
+import type { MediaAccess } from './media-access'
 import { MediaCard } from './MediaCard'
 import { MediaRow } from './MediaRow'
 import { UploadZone } from './UploadZone'
@@ -23,9 +24,10 @@ interface Props {
   moveFlow: ReturnType<typeof useMediaMoveFlow>
   renameFolderFlow: ReturnType<typeof useMediaRenameFolderFlow>
   replaceFlow: ReturnType<typeof useMediaReplaceFlow>
+  /** Upload into the folder on screen, for its empty state. */
   canUpload: boolean
-  canReplace: boolean
-  canDelete: boolean
+  /** Every other control asks about the item it acts on (D117). */
+  access: MediaAccess
   baseUrl: string
   listCols: string
   onBrowse: () => void
@@ -50,8 +52,7 @@ export function MediaContents({
   renameFolderFlow,
   replaceFlow,
   canUpload,
-  canReplace,
-  canDelete,
+  access,
   baseUrl,
   listCols,
   onBrowse,
@@ -164,8 +165,8 @@ export function MediaContents({
               key={path}
               path={path}
               itemCount={library.folderCounts[path]}
-              canEdit={canUpload}
-              canDelete={canDelete}
+              canEdit={access.can('create', path)}
+              canDelete={access.can('delete', path)}
               selected={library.selectedFolders.has(path)}
               onToggleSelect={() => library.toggleFolderSelected(path)}
               onOpen={openFolder(path)}
@@ -181,9 +182,9 @@ export function MediaContents({
               key={asset.id}
               asset={asset}
               baseUrl={baseUrl}
-              canEdit={canUpload}
-              canReplace={canReplace}
-              canDelete={canDelete}
+              canEdit={access.can('create', asset.folder)}
+              canReplace={access.can('replace', asset.folder)}
+              canDelete={access.can('delete', asset.folder)}
               selected={library.selected.has(asset.id)}
               onToggleSelect={() => library.toggleSelected(asset.id)}
               onPreview={onPreviewAsset}
@@ -238,8 +239,8 @@ export function MediaContents({
             gridCols={listCols}
             selected={library.selectedFolders.has(path)}
             onToggleSelect={() => library.toggleFolderSelected(path)}
-            canEdit={canUpload}
-            canDelete={canDelete}
+            canEdit={access.can('create', path)}
+            canDelete={access.can('delete', path)}
             onOpen={openFolder(path)}
             onRename={renameFolder(path)}
             onMove={moveFolder(path)}
@@ -253,9 +254,9 @@ export function MediaContents({
             key={asset.id}
             asset={asset}
             baseUrl={baseUrl}
-            canEdit={canUpload}
-            canReplace={canReplace}
-            canDelete={canDelete}
+            canEdit={access.can('create', asset.folder)}
+            canReplace={access.can('replace', asset.folder)}
+            canDelete={access.can('delete', asset.folder)}
             gridCols={listCols}
             selected={library.selected.has(asset.id)}
             onToggleSelect={() => library.toggleSelected(asset.id)}

@@ -4,6 +4,7 @@ import { KeyClaimFit } from './key-claim-fit'
 import { KeyPlan, type AdvancedPlan } from './key-plan'
 import { ClaimPatterns } from './claim-patterns'
 import { KeyPlanReader } from './key-plan-reader'
+import { KeyMediaFolder } from './key-media-folder'
 
 const scope = (project: string, env: string) => ({ project, env })
 
@@ -53,6 +54,7 @@ describe('KeyPlan.fromAdvanced', () => {
           permissions: [Claims.CollectionEntriesRead],
         },
       ],
+      mediaFolders: [],
       fixed: [],
       transferReplace: false,
     })
@@ -67,6 +69,7 @@ describe('KeyPlan.fromAdvanced', () => {
       rows: [
         { scope: scope('acme', 'prod'), collections: [], permissions: [Claims.CollectionEntriesRead] },
       ],
+      mediaFolders: [],
       fixed: [],
       transferReplace: false,
     })
@@ -76,6 +79,7 @@ describe('KeyPlan.fromAdvanced', () => {
   test('a transfer capability drags its instance-wide requirement in with it (D21)', () => {
     const claims = KeyPlan.fromAdvanced({
       rows: [],
+      mediaFolders: [],
       fixed: [Claims.TransferExport],
       transferReplace: false,
     })
@@ -84,8 +88,8 @@ describe('KeyPlan.fromAdvanced', () => {
   })
 
   test('replace adds the instance-wide delete authority, and only then', () => {
-    const merge = KeyPlan.fromAdvanced({ rows: [], fixed: [Claims.TransferImport], transferReplace: false })
-    const replace = KeyPlan.fromAdvanced({ rows: [], fixed: [Claims.TransferImport], transferReplace: true })
+    const merge = KeyPlan.fromAdvanced({ rows: [], mediaFolders: [], fixed: [Claims.TransferImport], transferReplace: false })
+    const replace = KeyPlan.fromAdvanced({ rows: [], mediaFolders: [], fixed: [Claims.TransferImport], transferReplace: true })
     const deletes = Claims.collection('*', '*', '*', Claims.CollectionEntriesDelete)
     expect(merge).not.toContain(deletes)
     expect(replace).toContain(deletes)
@@ -184,6 +188,7 @@ describe('KeyPlanReader.advanced', () => {
   test('reads the replace toggle back from the delete authority it implies', () => {
     const claims = KeyPlan.fromAdvanced({
       rows: [],
+      mediaFolders: [],
       fixed: [Claims.TransferImport],
       transferReplace: true,
     })
@@ -251,6 +256,7 @@ describe('an advanced plan a person could build by hand', () => {
         { scope: scope('acme', 'dev'), collections: [], permissions: [Claims.CollectionEntriesRead] },
         { scope: scope('*', 'staging'), collections: [], permissions: [Claims.CollectionSchemaRead] },
       ],
+      mediaFolders: [],
       fixed: [Claims.MediaCreate, Claims.AuditRead],
       transferReplace: false,
     }
@@ -350,6 +356,7 @@ describe('narrowing a scope to named collections', () => {
           permissions: [Claims.CollectionEntriesRead],
         },
       ],
+      mediaFolders: [],
       fixed: [],
       transferReplace: false,
     })
@@ -366,6 +373,7 @@ describe('narrowing a scope to named collections', () => {
           permissions: [Claims.CollectionEntriesRead],
         },
       ],
+      mediaFolders: [],
       fixed: [],
       transferReplace: false,
     })
@@ -381,5 +389,58 @@ describe('narrowing a scope to named collections', () => {
     const named = plan.rows.find((row) => row.collections.length > 0)!
     expect(everyCollection.narrowed).toBe(false)
     expect(named.narrowed).toBe(true)
+  })
+})
+
+describe('media folder rows (D117)', () => {
+  test('compose one claim per permission at the normalized folder', () => {
+    const claims = KeyPlan.fromAdvanced({
+      rows: [],
+      mediaFolders: [{ folder: 'marketing/2026/', permissions: ['create', 'delete'] }],
+      fixed: [],
+      transferReplace: false,
+    })
+    expect(claims).toEqual(['media:/marketing/2026:create', 'media:/marketing/2026:delete'])
+  })
+
+  test('a row with no folder, the root, or a bad path composes nothing', () => {
+    for (const folder of ['', '/', '  ', '/a/../b', '/a:b']) {
+      const claims = KeyPlan.fromAdvanced({
+        rows: [],
+        mediaFolders: [{ folder, permissions: ['create'] }],
+        fixed: [],
+        transferReplace: false,
+      })
+      expect(claims).toEqual([])
+    }
+  })
+
+  test('folder claims read back into rows, beside the library-wide ones', () => {
+    const plan = KeyPlanReader.advanced([
+      Claims.MediaCreate,
+      'media:/Brand Assets:replace',
+      'media:/marketing:delete',
+      'media:/marketing:create',
+    ])!
+    expect(plan).not.toBeNull()
+    expect(plan.fixed).toEqual([Claims.MediaCreate])
+    expect(plan.mediaFolders).toEqual([
+      { folder: '/Brand Assets', permissions: ['replace'] },
+      { folder: '/marketing', permissions: ['create', 'delete'] },
+    ])
+  })
+
+  test('folder claims keep a key on the Advanced tab, never Presets', () => {
+    expect(KeyClaimFit.of(['media:/a:create']).mode).toBe('advanced')
+  })
+
+  test('KeyMediaFolder.normalize reads a typed folder as the server would', () => {
+    expect(KeyMediaFolder.normalize(' /a//b/ ')).toBe('/a/b')
+    // A trailing space is part of a folder's name, and `/Team ` is not `/Team`.
+    expect(KeyMediaFolder.normalize('/Team /')).toBe('/Team ')
+    expect(KeyMediaFolder.normalize('/Team ')).toBe('/Team ')
+    expect(KeyMediaFolder.normalize('My Files')).toBe('/My Files')
+    expect(KeyMediaFolder.normalize('/')).toBeNull()
+    expect(KeyMediaFolder.normalize('/a*')).toBeNull()
   })
 })

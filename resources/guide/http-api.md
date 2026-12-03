@@ -76,22 +76,22 @@ Present a key as `Authorization: Bearer <key>` or `X-Api-Key: <key>`.
 | `POST` | `/api/webhooks/{id}/deliveries/{deliveryId}/cancel` | cancel a pending, retrying, or in-flight delivery (`webhooks:manage` + reach) |
 | `GET` | `/api/audit` | who changed what authority, and when |
 | `GET` | `/api/observability` | aggregate API traffic, errors, latency, process resources, local storage, and the database pool and TLS mode when the driver is `postgres` (`observability:read`) |
-| `GET` / `POST` | `/api/media` | list / upload media |
+| `GET` / `POST` | `/api/media` | list / upload media. An upload needs `media:create` in the destination `folder`: the plain claim, or `media:<folder>:create` for that folder or one above it |
 | `GET` | `/api/media/extensions` | the file extensions the library actually holds, for the Type filter |
 | `GET` | `/api/media/stats` | file, byte and folder totals for the whole library, split by type (image, video, audio, document, other). Needs no key |
 | `POST` | `/api/media/archives` | prepare a bulk download of `{ids, folders}` as ZIP files. Needs a key. Answers `201` with one URL per part. A part holds at most 2 GB. A file larger than 2 GB is not zipped: it has its own download URL. One download holds at most `[media] download_max_files` files (default 5000) and `download_max_size_mb` megabytes (default 5120). Past either, the answer is `413`. The URLs expire after one hour |
 | `GET` | `/api/media/archives/{ticket}/{part}` | stream one ZIP part. Needs no key, because the ticket in the path is the credential. Files are not compressed. A file that cannot be read is left out and named in `missing-files.txt`. The server streams at most `[media] download_max_streams` parts at a time (default 3). Past that, it answers `503` with `Retry-After: 30` |
 | `GET` | `/api/media/{id}` | one asset's catalog record |
 | `GET` | `/api/media/{id}/usages` | the entries that reference this asset. Answers `total`, `visible` and `visible_capped`, because a key may not read every referrer |
-| `PATCH` | `/api/media/{id}` | rename, move, or retag one asset (`{filename, folder, tags}`, `media:create`) |
-| `POST` | `/api/media/{id}/content` | replace the file behind one asset (multipart `file`). Keeps the id, the name and the URL, so every entry that refers to it shows the new file. The new file must keep the same file type. Needs `media:replace`, and `entries:update` at the scopes it reaches |
-| `DELETE` | `/api/media/{id}` | delete a media asset. Refused while an entry still references it, unless `?force=true`, which also needs `entries:update` at the scopes it reaches |
-| `POST` | `/api/media/delete` | delete up to 100 assets at once (`{ids, force}`). Always `200`, with a `deleted`/`failed` body |
-| `POST` | `/api/media/purge` | empty the whole library (`{confirm: "purge", force?}`). Always `200`, with a `deleted`/`failed` body plus a folder count. Needs `media:delete` and `media:purge` |
+| `PATCH` | `/api/media/{id}` | rename, move, or retag one asset (`{filename, folder, tags}`). Needs `media:create` in the asset's folder, and in the new `folder` for a move |
+| `POST` | `/api/media/{id}/content` | replace the file behind one asset (multipart `file`). Keeps the id, the name and the URL, so every entry that refers to it shows the new file. The new file must keep the same file type. Needs `media:replace` in the asset's folder, and `entries:update` at the scopes it reaches |
+| `DELETE` | `/api/media/{id}` | delete a media asset (`media:delete` in its folder). Refused while an entry still references it, unless `?force=true`, which also needs `entries:update` at the scopes it reaches |
+| `POST` | `/api/media/delete` | delete up to 100 assets at once (`{ids, force}`). Needs `media:delete` in every asset's folder, or the whole request is `403`. Otherwise always `200`, with a `deleted`/`failed` body |
+| `POST` | `/api/media/purge` | empty the whole library (`{confirm: "purge", force?}`). Always `200`, with a `deleted`/`failed` body plus a folder count. Needs the library-wide `media:delete` and `media:purge` |
 | `GET` | `/api/media/folders` | the folders the library holds |
-| `POST` | `/api/media/folders` | create a folder (`{path}`, `media:create`) |
-| `PATCH` | `/api/media/folders` | rename or move a folder (`{from, to}`), and every asset and descendant folder within |
-| `DELETE` | `/api/media/folders` | delete a folder. Empty only by default, or everything inside it with `?recursive=true` (`?force=true` as above). The folder is one trash item |
+| `POST` | `/api/media/folders` | create a folder (`{path}`, `media:create` at that path) |
+| `PATCH` | `/api/media/folders` | rename or move a folder (`{from, to}`), and every asset and descendant folder within. Needs `media:create` at both paths. Folder claims are not rewritten: the audit trail records the ones whose reach changed (`media.folder.rename`) |
+| `DELETE` | `/api/media/folders` | delete a folder (`media:delete` at its path). Empty only by default, or everything inside it with `?recursive=true` (`?force=true` as above). The folder is one trash item |
 | `GET` / `PUT` | `/api/media/storage` | read / change where the library keeps its bytes (`media:configure`) |
 | `GET` / `PUT` | `/api/media/settings` | read / change where media URLs point, what may be uploaded, and the bulk download limits (`media:configure`) |
 | `GET` | `/api/settings` | the rest of `silo.toml`, with what is in force and what a restart is owed for (`settings:configure`) |

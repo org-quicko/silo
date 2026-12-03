@@ -1,10 +1,16 @@
 import { ClaimSegment } from "./claim-segment";
 import type { HookName } from "../hooks/hook-name";
+import { MediaFolderPath } from "../media/media-folder-path";
+import { ClaimVocabulary } from "./claim-vocabulary";
 import type { CollectionPermission } from "./collection-permission";
 import type { FixedClaim } from "./fixed-claim";
+import type { MediaFolderPermission } from "./media-folder-permission";
+
+/** What a claim string parses to: one of the grammar's five shapes. */
+export type ParsedClaimKind = "root" | "fixed" | "collection" | "hook" | "media";
 
 export class ParsedClaim {
-  readonly kind: "root" | "fixed" | "collection" | "hook";
+  readonly kind: ParsedClaimKind;
   readonly raw: string;
   readonly fixed?: FixedClaim;
   readonly project?: string;
@@ -12,9 +18,13 @@ export class ParsedClaim {
   readonly name?: string;
   readonly permission?: CollectionPermission;
   readonly hook?: HookName;
+  /** A media folder claim's normalized path, `/a/b` (D117). */
+  readonly folder?: string;
+  /** A media folder claim's permission. */
+  readonly mediaPermission?: MediaFolderPermission;
 
   private constructor(
-    kind: "root" | "fixed" | "collection" | "hook",
+    kind: ParsedClaimKind,
     raw: string,
     options: {
       fixed?: FixedClaim;
@@ -23,6 +33,8 @@ export class ParsedClaim {
       name?: string;
       permission?: CollectionPermission;
       hook?: HookName;
+      folder?: string;
+      mediaPermission?: MediaFolderPermission;
     } = {}
   ) {
     this.kind = kind;
@@ -33,6 +45,8 @@ export class ParsedClaim {
     this.name = options.name;
     this.permission = options.permission;
     this.hook = options.hook;
+    this.folder = options.folder;
+    this.mediaPermission = options.mediaPermission;
   }
 
   static root(): ParsedClaim {
@@ -65,10 +79,29 @@ export class ParsedClaim {
     return new ParsedClaim("hook", raw, { project, env, name, hook });
   }
 
+  /** A media write confined to `folder` and everything beneath it (D117). */
+  static fromMediaFolder(folder: string, permission: MediaFolderPermission): ParsedClaim {
+    const raw = `media:${folder}:${permission}`;
+    return new ParsedClaim("media", raw, { folder, mediaPermission: permission });
+  }
+
   covers(required: ParsedClaim): boolean {
     if (this.kind === "root") return true;
     if (this.kind === "fixed") {
-      return required.kind === "fixed" && this.fixed === required.fixed;
+      if (required.kind === "fixed") return this.fixed === required.fixed;
+      // The library-wide claim is the folder claim for the root, so it covers
+      // every folder claim of its own permission.
+      return (
+        required.kind === "media" &&
+        this.fixed === ClaimVocabulary.MediaFolderPermissions[required.mediaPermission!]
+      );
+    }
+    if (this.kind === "media") {
+      // Never a fixed claim: a folder grant must not widen to the whole
+      // library, which is what `media:create` names.
+      if (required.kind !== "media") return false;
+      if (this.mediaPermission !== required.mediaPermission) return false;
+      return MediaFolderPath.isWithin(required.folder!, this.folder!);
     }
     if (this.kind === "collection") {
       if (required.kind !== "collection") return false;

@@ -1,4 +1,5 @@
 import { MediaDeleteStalledError } from "../../errors/media-delete-stalled-error";
+import type { MediaFolderGuard } from "../../media/media-folder-guard";
 import { MediaInUseError } from "../../errors/media-in-use-error";
 import { NotFoundError } from "../../errors/not-found-error";
 import { MediaCatalog } from "../../media/media-catalog";
@@ -36,12 +37,13 @@ export class MediaDeletionService {
    * `reconcile` re-derives them from entries anyway. `MediaLinks` is what
    * makes a read of one of those entries answer `null` afterwards.
    */
-  async delete(id: string, options?: { force?: boolean }): Promise<void> {
+  async delete(id: string, options?: { force?: boolean; folderGuard?: MediaFolderGuard }): Promise<void> {
     const force = options?.force === true;
 
     await this.context.withWriteLock(async () => {
       const entry = await this.catalog.asset(id);
       const asset = MediaCatalog.toAsset(entry);
+      options?.folderGuard?.(asset.folder);
 
       if (asset.state !== "deleting") {
         if (!force) {

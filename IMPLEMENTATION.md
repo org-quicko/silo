@@ -145,6 +145,7 @@ one line here.
 | D114 | Unauthenticated root discovery endpoints: `GET /openapi.json` (the checked-in OpenAPI spec), `GET /mcp` (the MCP tool catalog and transport/auth metadata), and `GET /llms.txt` (agent guide), with `GET`/`HEAD` CORS and `405` on mutating methods; `POST /api/mcp` stays key-gated |
 | D115 | Revision-checked entry `PATCH` (`.../collections/{name}/{id}`): RFC 7396 `MergePatch` over stored raw `current.data` (preserving untouched `{{NAME}}` and valid media refs); requires `entries:read` + `entries:update`, `If-Match`/`?rev=`, supports `?variables=raw`, and is mirrored in `CollectionHandle.patch` across TS, Dart and Java clients |
 | D116 | Durable outbound Webhook Framework: `_webhooks`, `_webhook_outbox`, `_webhook_buffers`, `_webhook_deliveries` in `Scope.System`, atomic outbox on `AtomicStorage`, debounce + cron schedules (`CronExpression`), TOCTOU-safe SSRF guard (`WebhookHttpTransport`), `Silo-Webhook-Signature` HMAC-SHA256, `webhooks:read` / `webhooks:manage` + D37/D22 visibility & reach (`WebhookAuthority`, `WebhookVisibility`), `[webhooks]` config (`SILO_WEBHOOKS_*`), 14 `/api/webhooks/*` routes, and Admin Server Settings UI |
+| D117 | Media folder claims: `media:<folder>:<create\|delete\|replace>` covers a folder and everything beneath it; plain `media:*` stays the whole library and the root's only spelling; writes checked where they land (`MediaAuthority`), moves at both ends; a folder rename rewrites no claim and audits the affected ones (`media.folder.rename`); CASL/Cedar/Zanzibar considered and refused |
 
 ## 3. Scope
 

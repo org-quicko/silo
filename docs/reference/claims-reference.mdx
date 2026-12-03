@@ -22,6 +22,7 @@ collections:<project>/<env>/<name>:entries:read
 collections:<project>/<env>/<name>:entries:update
 collections:<project>/<env>/<name>:entries:delete
 hooks:<project>/<env>/<name>:<hook>
+media:<folder>:create      media:<folder>:delete      media:<folder>:replace
 media:create      media:delete      media:replace      media:purge
 media:configure
 keys:read         keys:create       keys:revoke
@@ -53,6 +54,14 @@ transfer:export   transfer:import   transfer:copy
 ### media:replace
 
 `media:replace` is not part of `media:create`. `media:create` uploads a new file. `media:replace` changes the file behind an asset that is already in the library, keeping its id, name, and URL. Every entry that refers to that asset then shows the new file. The **Read & write** preset does not carry it; the **Manage** preset does. The route also requires `entries:update` on each project, environment, and collection that refers to the asset — the same rule a forced delete obeys. The new file must keep the same file type; to change a `.png` to a `.webp`, upload a new asset.
+
+### Media folder claims
+
+A folder claim confines a media write to one folder and every folder inside it. `media:/marketing:create` lets a key upload into `/marketing` and `/marketing/2026/q1`, but not into `/marketingx`, the parent folder, or the library root. Write the folder with a leading `/` and no trailing `/`. Folder names are case-sensitive.
+
+The plain `media:create`, `media:delete` and `media:replace` still mean the whole library, and they are the only way to name the root. Each covers every folder claim of the same permission, so it can delegate one. A folder claim never covers the plain claim. `media:purge` and `media:configure` have no folder form.
+
+Each write asks for its permission where it lands: an upload or a new folder in that folder, a delete or replace in the file's own folder, and a move needs `create` both where the item is and where it goes. A bulk delete with one file out of reach is refused whole. Restoring from the trash needs `create` where the item goes back.
 
 ### trash:purge
 
@@ -136,6 +145,8 @@ A key holding `keys:create` can only mint keys whose claims its own claims alrea
 
 When a project, environment, or collection is renamed, Silo rewrites claims that name it directly. Wildcard and pattern claims are **not** rewritten — a pattern is a rule about names, not a reference to one thing. If the rename moves an entity in or out of a pattern's match, Silo records that in the audit trail as a pattern-affected claim.
 
+A media folder rename does not rewrite folder claims either. A key holding `media:/a:create` keeps that exact claim after `/a` moves to `/b`, and no longer reaches the moved files. Silo records the rename as `media.folder.rename` in the audit trail, with every claim whose reach changed and the keys that hold them.
+
 The `_scope_renames` system collection records rewrites before plugins load, so plugins that hold direct-name claims see the new name on their next hook delivery.
 
 ---
@@ -146,7 +157,7 @@ Collection schemas and entries are **public by default** within their scope. Set
 
 Once a key is presented it becomes the visibility boundary: a scoped key sees only the projects, environments, and collections its claims cover, including public ones.
 
-**Reading the media library needs no claim.** Listing it, reading an asset record, its folders and referrers are all open. Uploading, renaming, moving, and deleting still require `media:create` or `media:delete`. The former `media:read` claim is retired — a key that already carries it is not broken, but no new key can be granted it.
+**Reading the media library needs no claim.** Listing it, reading an asset record, its folders and referrers are all open. Uploading, renaming, moving, and deleting still require `media:create` or `media:delete`, for the whole library or for the folder involved. The former `media:read` claim is retired — a key that already carries it is not broken, but no new key can be granted it.
 
 ---
 

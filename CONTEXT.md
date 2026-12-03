@@ -12,7 +12,7 @@ A minimal, self-hostable headless CMS. You define collections with JSON Schema
 and get generated admin forms and a CRUD API. You can move all the data
 anywhere with export/import. What sets it apart is **portability**: standard
 schemas, pluggable storage, and one command to clone an instance. The vision
-and every decision (D1–D116) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+and every decision (D1–D117) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## Where things stand
 
@@ -49,7 +49,8 @@ one); `docs/` is the public Mintlify site.
   SQLite and Postgres can also commit many writes as one, behind
   preconditions (`AtomicStorage`, D107); the fs adapter cannot.
 - **Auth.** API keys with claims (`collections:<p>/<e>/<name>:<perm>`, prefix
-  segments like `acme-*`, D64). A root key is printed at first boot. Keys are
+  segments like `acme-*`, D64; media writes per folder,
+  `media:<folder>:<perm>`, D117). A root key is printed at first boot. Keys are
   editable (D63). [resources/guide/claims.md](resources/guide/claims.md) has
   the grammar.
 - **Media.** A catalog (`_media`) over fs or S3 blob storage (D23, D45).
@@ -57,7 +58,10 @@ one); `docs/` is the public Mintlify site.
   is streamed with `Range` support (D80) and sandboxed on serve (D83).
   `?download=true` sends any type as an attachment (D100). `/media/*` allows
   any origin to read (D101). Force delete, purge and in-place replace exist,
-  each behind its own claim. The admin uploads a whole folder, from a picker
+  each behind its own claim. Upload, delete and replace can be confined to a
+  folder and its subfolders (`media:/a:create`, D117); the plain `media:*`
+  claims still mean the whole library, and a folder rename audits the folder
+  claims it moved rather than rewriting them. The admin uploads a whole folder, from a picker
   or a drop, and recreates its subfolders (D105). A selection downloads as
   itself (one file) or as streamed ZIP parts of up to 2 GiB behind a ticket,
   at most 5000 files and 5 GB, three parts at once, all three settable in
@@ -166,7 +170,13 @@ one); `docs/` is the public Mintlify site.
   are in [milestones.md](resources/design/milestones.md) §12.
   [IDEAS.md](IDEAS.md) holds loose ideas.
 
-**Most recent changes:** CI, the release executables and the Docker image run Bun 1.4.5, and the 1.7.0 release note is [resources/release-notes/1.7.0.md](resources/release-notes/1.7.0.md). Before that, `EntryJsonEditor` in `apps/admin` now enforces strict
+**Most recent changes:** media write claims can be confined to a folder
+(D117): `media:<folder>:<create|delete|replace>` in the shared claim grammar
+(`ParsedClaim` kind `media`, `MediaFolderPath`, `MediaFolderClaimReach`), every
+media write route checking where it lands (`MediaAuthority`), a
+`media.folder.rename` audit event (`MediaFolderGrantAudit`), folder-aware
+controls in the media library (`MediaAccess`) and a Media folders block in the
+key form's Advanced tab. Before that, CI, the release executables and the Docker image run Bun 1.4.5, and the 1.7.0 release note is [resources/release-notes/1.7.0.md](resources/release-notes/1.7.0.md). Before that, `EntryJsonEditor` in `apps/admin` now enforces strict
 client-side JSON Schema validation via `EntryJsonSchema` (`unevaluatedProperties: false`
 at structured 2020-12 use-sites, `additionalProperties: false` on Draft-07 objects,
 keeping `any` / `{ type: "object" }` open), `EntryJsonValidator` (Ajv 2020-12 &

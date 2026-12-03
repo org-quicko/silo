@@ -70,6 +70,11 @@ export class ServeCommand {
     if (moves.finished > 0) {
       logger.info("finished pending media folder moves", { count: moves.finished });
     }
+    // The request that started each of these never reached its audit, so the
+    // folder claims the move changed are recorded here, by the system (D117).
+    for (const move of moves.moves) {
+      await service.mediaFolderGrants.recordRename(move.from, move.to, null, { kind: "system" });
+    }
     if (moves.pending > 0) {
       logger.warn(
         "media folder moves could not be completed. The subtree is split across both paths; renaming again with merge finishes it.",

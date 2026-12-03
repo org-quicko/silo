@@ -100,10 +100,15 @@ export class MediaFolderMoveService {
    * Failures are counted, never thrown: a rename staged days ago must not stop
    * the server booting, the same judgement the deletion saga's resume makes.
    */
-  async resumePending(): Promise<{ finished: number; pending: number }> {
+  async resumePending(): Promise<{
+    finished: number;
+    pending: number;
+    moves: { from: string; to: string }[];
+  }> {
     return this.context.withWriteLock(async () => {
       let finished = 0;
       let pending = 0;
+      const moves: { from: string; to: string }[] = [];
 
       for (const entry of await this.catalog.allMoves()) {
         const move = MediaCatalog.toMove(entry);
@@ -117,12 +122,13 @@ export class MediaFolderMoveService {
           await this.apply(move.from, move.to);
           await this.catalog.deleteMove(entry.id);
           finished++;
+          moves.push({ from: move.from, to: move.to });
         } catch {
           pending++;
         }
       }
 
-      return { finished, pending };
+      return { finished, pending, moves };
     });
   }
 

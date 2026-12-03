@@ -347,7 +347,7 @@ describe("media folder rename saga (D49)", () => {
 
     const result = await service.media.resumePendingFolderMoves();
 
-    expect(result).toEqual({ finished: 1, pending: 0 });
+    expect(result).toEqual({ finished: 1, pending: 0, moves: [{ from: "/a", to: "/b" }] });
     expect((await service.media.get(stranded.id)).folder).toBe("/b/deep");
     expect((await service.media.get(moved.id)).folder).toBe("/b");
     expect(await markers()).toEqual([]);
@@ -360,7 +360,7 @@ describe("media folder rename saga (D49)", () => {
 
     const result = await service.media.resumePendingFolderMoves();
 
-    expect(result).toEqual({ finished: 1, pending: 0 });
+    expect(result).toEqual({ finished: 1, pending: 0, moves: [{ from: "/a", to: "/b" }] });
     expect((await service.media.get(asset.id)).folder).toBe("/b");
     expect(await markers()).toEqual([]);
   });
@@ -370,7 +370,7 @@ describe("media folder rename saga (D49)", () => {
 
     const result = await service.media.resumePendingFolderMoves();
 
-    expect(result).toEqual({ finished: 0, pending: 0 });
+    expect(result).toEqual({ finished: 0, pending: 0, moves: [] });
     expect(await markers()).toEqual([]);
   });
 
@@ -382,7 +382,8 @@ describe("media folder rename saga (D49)", () => {
 
     const result = await service.media.resumePendingFolderMoves();
 
-    expect(result).toEqual({ finished: 2, pending: 0 });
+    expect(result).toMatchObject({ finished: 2, pending: 0 });
+    expect(result.moves).toHaveLength(2);
     expect((await service.media.get(first.id)).folder).toBe("/b");
     expect((await service.media.get(second.id)).folder).toBe("/d");
     expect(await markers()).toEqual([]);

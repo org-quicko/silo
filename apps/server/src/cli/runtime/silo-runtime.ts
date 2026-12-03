@@ -122,9 +122,11 @@ export class SiloRuntime {
     // longer exists. Silo does not rewrite `[[plugins]]` — D34 is explicit that
     // an API able to write that file is a code-execution primitive — so the
     // rename says so and stops (D51).
-    service.renames.useDeclaredPluginClaims(
-      new Map((config.plugins ?? []).map((plugin) => [plugin.name, plugin.claims ?? []]))
-    );
+    const declared = new Map((config.plugins ?? []).map((plugin) => [plugin.name, plugin.claims ?? []]));
+    service.renames.useDeclaredPluginClaims(declared);
+    // A folder rename rewrites nothing, but it audits the declared claims it
+    // moves the reach of alongside the stored ones (D117).
+    service.mediaFolderGrants.useDeclaredPluginClaims(declared);
 
     // Before plugins load, unlike the two media resumes in `serve-command`: a
     // plugin boots on the authority its `_plugins` record holds, so a cascade

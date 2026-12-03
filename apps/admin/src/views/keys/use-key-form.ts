@@ -7,15 +7,18 @@ import { api } from '../../api/silo-api'
 import type { CreatedKey } from '../../api/types/created-key'
 import type { KeyView } from '../../api/types/key-view'
 import type { ScopeRef } from '../../api/types/scope-ref'
+import { MediaFolderName } from '@silo/shared/media-folder-name'
 import { KeyClaimFit } from './key-claim-fit'
+import { KeyMediaFolder } from './key-media-folder'
 import type { KeyMode } from './key-mode'
 import { KeyPlan, type AdvancedPlan, type PresetPlan } from './key-plan'
 import { KeyPlanReader } from './key-plan-reader'
 import { KeyRoles } from './key-roles'
 import { KeyScopes } from './key-scope'
+import { useMediaFolderList } from './use-media-folder-list'
 import { useScopeCatalog } from './use-scope-catalog'
 
-const EMPTY_ADVANCED: AdvancedPlan = { rows: [], fixed: [], transferReplace: false }
+const EMPTY_ADVANCED: AdvancedPlan = { rows: [], mediaFolders: [], fixed: [], transferReplace: false }
 
 /**
  * The key form, in whichever of its three modes, for creating or for editing.
@@ -66,6 +69,7 @@ export function useKeyForm(
   const [created, setCreated] = useState<CreatedKey | null>(null)
 
   const catalog = useScopeCatalog(url, apiKey)
+  const mediaFolders = useMediaFolderList(url, apiKey)
 
   // The settings scope resolves over two round trips (projects, then that
   // project's environments), so it is still null on first paint and cannot be
@@ -77,7 +81,9 @@ export function useKeyForm(
   }, [scope?.project, scope?.env, scopeTouched])
 
   const custom = useMemo(() => {
-    const tokens = customText.split(/[\s,]+/).map((token) => token.trim()).filter(Boolean)
+    // Lines and commas, not whitespace: a media folder may have a space in its
+    // name (D117), and no claim has a comma or a line break in it.
+    const tokens = customText.split(/[\n,]+/).map((token) => token.trim()).filter(Boolean)
     try {
       return { claims: Claims.normalize(tokens), error: '' }
     } catch (caught: any) {
@@ -181,6 +187,12 @@ export function useKeyForm(
       if (incomplete) return 'Choose a project and an environment for every scope.'
       const empty = advanced.rows.find((row) => row.narrowed && row.collections.length === 0)
       if (empty) return 'Select at least one collection, or widen a scope to all collections.'
+      const folder = advanced.mediaFolders.find((row) => KeyMediaFolder.normalize(row.folder) === null)
+      if (folder) {
+        return folder.folder.trim()
+          ? `"${folder.folder}" is not a folder a claim can name. ${MediaFolderName.Rule}`
+          : 'Choose a folder for every media folder row. The whole library is Instance capabilities.'
+      }
     }
 
     if (claims.length === 0) return 'Select at least one claim.'
@@ -205,6 +217,7 @@ export function useKeyForm(
     setCustomText,
     custom,
     catalog,
+    mediaFolders,
 
     claims,
     pillScope,

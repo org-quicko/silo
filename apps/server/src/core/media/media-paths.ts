@@ -1,4 +1,5 @@
 import { MediaFolderName } from "@silo/shared/media-folder-name";
+import { MediaFolderPath } from "@silo/shared/media-folder-path";
 import { ValidationError } from "@silo/shared/validation-error";
 
 /**
@@ -47,10 +48,10 @@ export class MediaPaths {
     return out;
   }
 
-  /** True when `folder` is `parent` or sits underneath it. */
+  /** True when `folder` is `parent` or sits underneath it. The shared rule,
+   *  because folder claims ask the same question (D117). */
   static isWithin(folder: string, parent: string): boolean {
-    if (!parent) return true;
-    return folder === parent || folder.startsWith(parent + "/");
+    return MediaFolderPath.isWithin(folder, parent);
   }
 
   /** A display filename: cleaned for presentation, never used for addressing. */

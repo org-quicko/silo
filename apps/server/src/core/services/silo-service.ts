@@ -12,6 +12,7 @@ import type { SchemaValidatorOptions } from "../schema/schema-validator";
 import { ScanSearcher } from "../search/scan-searcher";
 import type { Searcher } from "../search/searcher";
 import { AuditService } from "./audit-service";
+import { MediaFolderGrantAudit } from "./media/media-folder-grant-audit";
 import { CollectionService } from "./collection-service";
 import { EntryService } from "./entry-service";
 import { KeyService } from "./key-service";
@@ -81,6 +82,8 @@ export class SiloService {
   /** Plugin grants and their managed keys (D34). */
   readonly plugins: PluginGrantService;
   readonly media: MediaService;
+  /** What a media folder rename does to the folder claims on record (D117). */
+  readonly mediaFolderGrants: MediaFolderGrantAudit;
   readonly transfer: TransferService;
   /** Transfers from another instance, pulled and reviewed before they are
    *  applied (D109). */
@@ -139,6 +142,7 @@ export class SiloService {
     this.search = new SearchService(this.context);
     this.audit = new AuditService(this.context, options.logger ?? Logger.silent());
     this.keys = new KeyService(this.context, this.audit);
+    this.mediaFolderGrants = new MediaFolderGrantAudit(this.context, this.audit);
     this.plugins = new PluginGrantService(this.context, this.keys, this.audit);
     this.transfer = new TransferService(this.context);
     this.preparedTransfers = new PreparedTransferService(this.context);

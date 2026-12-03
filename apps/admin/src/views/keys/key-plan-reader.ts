@@ -3,7 +3,10 @@ import { Claims } from '@silo/shared/claims'
 import type { Claim } from '@silo/shared/claim'
 import type { ClaimPreset } from '@silo/shared/claim-preset'
 import type { CollectionPermission } from '@silo/shared/collection-permission'
+import type { MediaFolderPermission } from '@silo/shared/media-folder-permission'
+import { KeyMediaFolder } from './key-media-folder'
 import { KeyPlan, type AdvancedPlan, type AdvancedRow, type PresetPlan } from './key-plan'
+import type { MediaFolderRow } from './media-folder-row'
 import type { KeyScope } from './key-scope'
 
 /** The roles worth trying to recognise, narrowest first, so a claim set that
@@ -51,6 +54,7 @@ export class KeyPlanReader {
     if (claims.some(KeyPlanReader.usesPattern)) return null
 
     const fixed: Claim[] = []
+    const folders = new Map<string, MediaFolderPermission[]>()
     const collections: { scope: KeyScope; name: string; permission: CollectionPermission }[] = []
     for (const claim of claims) {
       let parsed
@@ -61,6 +65,10 @@ export class KeyPlanReader {
       }
       if (parsed.kind === 'fixed') {
         fixed.push(claim as Claim)
+        continue
+      }
+      if (parsed.kind === 'media') {
+        folders.set(parsed.folder!, [...(folders.get(parsed.folder!) ?? []), parsed.mediaPermission!])
         continue
       }
       // A hook claim authorises being *reached*, not reaching, so no key
@@ -84,7 +92,12 @@ export class KeyPlanReader {
       ))),
     )
 
-    const plan: AdvancedPlan = { rows, fixed, transferReplace: replace }
+    const mediaFolders: MediaFolderRow[] = [...folders].map(([folder, permissions]) => ({
+      folder,
+      permissions: KeyMediaFolder.Permissions.filter((permission) => permissions.includes(permission)),
+    }))
+
+    const plan: AdvancedPlan = { rows, mediaFolders, fixed, transferReplace: replace }
     return KeyPlanReader.same(KeyPlan.fromAdvanced(plan), claims) ? plan : null
   }
 

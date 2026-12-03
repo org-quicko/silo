@@ -3,6 +3,7 @@ import { ClaimGrammar } from "./claim-grammar";
 import { ClaimSegment } from "./claim-segment";
 import { ClaimVocabulary } from "./claim-vocabulary";
 import type { CollectionPermission } from "./collection-permission";
+import type { MediaFolderPermission } from "./media-folder-permission";
 import { ParsedClaim } from "./parsed-claim";
 
 /** A held claim list, in either of the two forms callers keep them in. */
@@ -67,6 +68,24 @@ export class ClaimAuthorizer {
     for (const held of ClaimAuthorizer.parsed(claims)) {
       if (held.kind !== "collection" || held.permission !== permission) continue;
       if (!scoped || held.matchesScope(project, env)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether `permission` is held over **any** part of the media library: the
+   * library-wide claim, or a folder claim anywhere (D117).
+   *
+   * Not an authority check — no write happens "anywhere". It answers whether a
+   * route is worth reading the request for at all, and whether the admin shows
+   * a control before it knows which folder it will act in.
+   */
+  static hasAnyMediaPermission(claims: HeldClaims, permission: MediaFolderPermission): boolean {
+    if (ClaimAuthorizer.holdsRoot(claims)) return true;
+    const library = ClaimVocabulary.MediaFolderPermissions[permission];
+    for (const held of ClaimAuthorizer.parsed(claims)) {
+      if (held.kind === "fixed" && held.fixed === library) return true;
+      if (held.kind === "media" && held.mediaPermission === permission) return true;
     }
     return false;
   }

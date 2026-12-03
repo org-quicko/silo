@@ -3,6 +3,7 @@ import { Claims } from '@silo/shared/claims'
 import { HookNames } from '@silo/shared/hook-names'
 import type { CollectionPermission } from '@silo/shared/collection-permission'
 import type { HookName } from '@silo/shared/hook-name'
+import type { MediaFolderPermission } from '@silo/shared/media-folder-permission'
 import type { ParsedClaim } from '@silo/shared/parsed-claim'
 import type { ClaimGroup } from './claim-group'
 import { ClaimWords } from './claim-words'
@@ -62,6 +63,7 @@ export class ClaimGroups {
       // collection group above it.
       ...ClaimGroups.hookGroups(claims, spoken),
       ...ClaimGroups.collectionGroups(claims, spoken),
+      ...ClaimGroups.mediaFolderGroups(claims, spoken),
       ...ClaimGroups.fixedGroups(claims, spoken),
     ]
 
@@ -100,6 +102,35 @@ export class ClaimGroups {
         .filter((permission) => permissions.includes(permission))
         .map((permission) => ClaimWords.permissions[permission]),
       warn: permissions.some((permission) => ClaimWords.destructive.has(permission)),
+    }))
+  }
+
+  /**
+   * One group per folder a media write is confined to (D117).
+   *
+   * The title says "and its subfolders" because that is what the claim
+   * reaches, and a path on its own reads as one folder.
+   */
+  private static mediaFolderGroups(claims: readonly string[], spoken: Set<string>): ClaimGroup[] {
+    const byFolder = new Map<string, MediaFolderPermission[]>()
+    for (const claim of claims) {
+      let parsed
+      try {
+        parsed = Claims.parse(claim)
+      } catch {
+        continue
+      }
+      if (parsed.kind !== 'media') continue
+      const held = byFolder.get(parsed.folder!) ?? []
+      held.push(parsed.mediaPermission!)
+      byFolder.set(parsed.folder!, held)
+      spoken.add(claim)
+    }
+    const order = Object.keys(ClaimWords.mediaFolder) as MediaFolderPermission[]
+    return [...byFolder].map(([folder, permissions]) => ({
+      title: `Media · ${folder} and its subfolders`,
+      lines: order.filter((permission) => permissions.includes(permission)).map((permission) => ClaimWords.mediaFolder[permission]),
+      warn: permissions.some((permission) => permission !== 'create'),
     }))
   }
 

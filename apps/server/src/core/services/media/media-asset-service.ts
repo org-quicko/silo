@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { MediaFolderGuard } from "../../media/media-folder-guard";
 import type { Filter } from "@silo/shared/filter";
 import { ValidationError } from "@silo/shared/validation-error";
 import { EntryUtils } from "../../domain/entry-utils";
@@ -250,11 +251,13 @@ export class MediaAssetService {
   async replaceContent(
     id: string,
     originalName: string,
-    fileData: Uint8Array
+    fileData: Uint8Array,
+    guard?: MediaFolderGuard
   ): Promise<MediaAssetView> {
     const view = await this.context.withWriteLock(async () => {
       const entry = await this.catalog.asset(id);
       const asset = MediaCatalog.toAsset(entry);
+      guard?.(asset.folder);
       if (asset.state === "deleting") {
         throw new ConflictError(`media asset "${id}" is being deleted`);
       }
@@ -303,10 +306,11 @@ export class MediaAssetService {
   }
 
   /** Rename, move, or retag. None of it touches the blob or any entry. */
-  async update(id: string, patch: MediaAssetPatchInput): Promise<MediaAssetView> {
+  async update(id: string, patch: MediaAssetPatchInput, guard?: MediaFolderGuard): Promise<MediaAssetView> {
     const view = await this.context.withWriteLock(async () => {
       const entry = await this.catalog.asset(id);
       const asset = MediaCatalog.toAsset(entry);
+      guard?.(asset.folder);
       if (asset.state === "deleting") {
         throw new ConflictError(`media asset "${id}" is being deleted`);
       }

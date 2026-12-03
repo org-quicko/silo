@@ -1,6 +1,7 @@
 import type { ClaimPreset } from "./claim-preset";
 import type { CollectionPermission } from "./collection-permission";
 import type { FixedClaim } from "./fixed-claim";
+import type { MediaFolderPermission } from "./media-folder-permission";
 
 /**
  * Every claim string silo knows, and the tables that keep the lists complete.
@@ -176,6 +177,19 @@ export class ClaimVocabulary {
     [ClaimVocabulary.CollectionEntriesRead]: true,
     [ClaimVocabulary.CollectionEntriesUpdate]: true,
     [ClaimVocabulary.CollectionEntriesDelete]: true,
+  };
+
+  /**
+   * Each folder permission and the library-wide claim it narrows (D117).
+   *
+   * The library-wide claim is the folder claim for the root, which is why it
+   * covers every folder claim of the same permission and why the root has no
+   * spelling of its own.
+   */
+  static readonly MediaFolderPermissions: Record<MediaFolderPermission, FixedClaim> = {
+    create: ClaimVocabulary.MediaCreate,
+    delete: ClaimVocabulary.MediaDelete,
+    replace: ClaimVocabulary.MediaReplace,
   };
 
   static readonly FixedClaims: Record<FixedClaim, true> = {

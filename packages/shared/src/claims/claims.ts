@@ -13,6 +13,8 @@ import { ForcedDeletePermissions } from "./forced-delete-permissions";
 import type { HookClaim } from "./hook-claim";
 import type { HookName } from "../hooks/hook-name";
 import { MediaContentPermissions } from "./media-content-permissions";
+import type { MediaFolderClaim } from "./media-folder-claim";
+import type { MediaFolderPermission } from "./media-folder-permission";
 import { ParsedClaim } from "./parsed-claim";
 import { RenamePermissions } from "./rename-permissions";
 import { ScopeCopyPermissions } from "./scope-copy-permissions";
@@ -67,6 +69,34 @@ export class Claims extends ClaimVocabulary {
 
   static isCollectionName(name: string): boolean {
     return ClaimGrammar.isCollectionName(name);
+  }
+
+  /** The claim a media write in `folder` asks for: `media:<folder>:<permission>`,
+   *  or the plain library-wide claim for the root (`""`). See D117. */
+  static media(folder: string, permission: MediaFolderPermission): FixedClaim | MediaFolderClaim {
+    return ClaimGrammar.media(folder, permission);
+  }
+
+  /**
+   * Whether a claim list permits a media write in `folder`.
+   *
+   * The library-wide claim is asked first and on its own, so it answers yes
+   * for any folder string at all — including one a catalog holds that is not
+   * in normalized form (an imported `"/"`), whose folder claim would not parse.
+   * A folder claim can only ever match a well-formed path.
+   */
+  static canWriteMedia(
+    claims: HeldClaims,
+    folder: string,
+    permission: MediaFolderPermission,
+  ): boolean {
+    if (ClaimAuthorizer.has(claims, ClaimGrammar.media("", permission))) return true;
+    return ClaimAuthorizer.has(claims, ClaimGrammar.media(folder, permission));
+  }
+
+  /** Whether `permission` is held over any part of the media library. */
+  static hasAnyMediaPermission(claims: HeldClaims, permission: MediaFolderPermission): boolean {
+    return ClaimAuthorizer.hasAnyMediaPermission(claims, permission);
   }
 
   /**

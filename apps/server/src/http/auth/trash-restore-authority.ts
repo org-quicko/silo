@@ -3,6 +3,7 @@ import { Claims } from "@silo/shared/claims";
 import { ForbiddenError } from "../../core/errors/forbidden-error";
 import type { CollectionPermission } from "@silo/shared/collection-permission";
 import type { TrashView } from "../../core/trash/trash-view";
+import { MediaAuthority } from "./media-authority";
 import { RouteAuth } from "./route-auth";
 import { TrashVisibility } from "./trash-visibility";
 
@@ -41,9 +42,14 @@ export class TrashRestoreAuthority {
     // `||`, as `TrashRestorer` reads it: an empty rename is no rename.
     const subject = rename || view.subject_name;
     switch (view.kind) {
+      // `media:create` where it lands (D117): an asset goes back to its own
+      // folder, a folder to its own path, and a claim over that path covers
+      // everything the receipt holds beneath it.
       case "media":
+        MediaAuthority.requireAt(c, view.origin.folder ?? "", "create");
+        return;
       case "media_folder":
-        RouteAuth.requireClaim(c, Claims.MediaCreate);
+        MediaAuthority.requireAt(c, view.subject_id, "create");
         return;
       case "entry":
         TrashRestoreAuthority.at(c, view, project_name, env_name, collection_name, [

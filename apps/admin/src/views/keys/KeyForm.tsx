@@ -173,6 +173,7 @@ export function KeyFormView({
               <AdvancedTab
                 plan={form.advanced}
                 catalog={form.catalog}
+                mediaFolders={form.mediaFolders}
                 ownClaims={ownClaims}
                 onChange={form.setAdvanced}
               />

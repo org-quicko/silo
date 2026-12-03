@@ -30,6 +30,7 @@ collections:<project>/<env>/<name>:entries:read
 collections:<project>/<env>/<name>:entries:update
 collections:<project>/<env>/<name>:entries:delete
 hooks:<project>/<env>/<name>:<hook>
+media:<folder>:create      media:<folder>:delete      media:<folder>:replace
 media:create      media:delete      media:replace      media:purge
 media:configure
 keys:read         keys:create       keys:revoke
@@ -107,6 +108,43 @@ permission to change them. An asset that no entry refers to needs only
 
 The new file must keep the same file type. To change a `.png` into a `.webp`,
 upload a new asset.
+
+**`media:<folder>:create`, `:delete` and `:replace` confine a media write to one
+folder.** `media:/marketing:create` lets a key upload into `/marketing` and every
+folder inside it, such as `/marketing/2026/q1`. It does not reach
+`/marketingx`, the parent folder or the library root. Write the folder as the
+library shows it: a leading `/`, no trailing `/`, and the same letters, digits,
+spaces, `.`, `_` and `-` a folder name may use. Folder names are
+case-sensitive.
+
+The plain `media:create`, `media:delete` and `media:replace` still mean the whole
+library, and they are the only way to name the root. Each one covers every
+folder claim of the same permission, so a key holding `media:create` can mint a
+key holding `media:/marketing:create`. A folder claim never covers the plain
+claim. `media:purge` and `media:configure` have no folder form, because each one
+acts on the whole library.
+
+Each write asks for its permission where it lands:
+
+| Operation | Asks for |
+|---|---|
+| Upload, create a folder | `create` in that folder |
+| Delete or replace a file | `delete` or `replace` in the file's own folder |
+| Delete many files | `delete` in each file's folder. One file out of reach refuses the whole request |
+| Rename, retag or move a file | `create` where the file is, and where it goes |
+| Rename or move a folder | `create` at its old path and its new one |
+| Delete a folder | `delete` at its path |
+| Restore from the trash | `create` where the file or folder goes back |
+| Reconcile, purge, transfer, copy | The plain library-wide claims, as before |
+
+A move asks for `create` at both ends and not for `delete` at the source. A key
+with only `media:create` could always move files, and a move destroys nothing.
+
+In the admin UI key form, add a folder claim in the **Media folders** block of
+the Advanced tab — type the path, or choose **Browse** to pick it from the
+library — or write it in the Custom tab. A silo release from before
+folder claims refuses a key that carries one, for example in an imported key
+file.
 
 **`settings:configure` covers the rest of `silo.toml`:** logging, search, schema
 validation, and the auth switch. It works through **Settings > Configuration**
@@ -198,6 +236,15 @@ it as it is. If the rename moves an entity in or out of a pattern, silo records
 that in the audit trail as a pattern-affected claim. Read the trail after a
 rename to see which keys changed reach.
 
+**A folder rename does not rewrite a folder claim.** A folder claim names a path,
+the way a pattern names a set of projects. When a folder is renamed or moved, a
+key holding `media:/a:create` keeps that exact claim. If the files under `/a` now
+live at `/b`, the key no longer reaches them. It does not follow them. silo
+records the rename in the audit trail as `media.folder.rename`, naming every
+claim whose reach changed, the keys that hold them, and the plugins `silo.toml`
+grants them to. Read the trail after a
+folder move and edit those keys if they should follow.
+
 **Public reads.** Collection schema and entry reads are public by default within
 their scope. Set `"x-silo-auth": true` in a schema to require a key for both.
 Once a key is presented it becomes the visibility boundary, so a scoped key sees
@@ -206,7 +253,8 @@ only its own projects, environments and collections, public ones included.
 **Reading the media library needs no claim.** Listing it, reading one asset's
 record, its folders and its referrers are all open, the way `/media/<id>` has
 always served the bytes themselves. Uploading, renaming, moving and deleting
-still need `media:create` or `media:delete`. There used to be a `media:read`,
+still need `media:create` or `media:delete`, in the library or in the folder
+involved. There used to be a `media:read`,
 and it was a lock on the index of a shelf anyone could already reach: a key held
 back from it learned nothing it could not learn by fetching a file. It is
 retired, so no new key can carry it, and a key that already does is not broken

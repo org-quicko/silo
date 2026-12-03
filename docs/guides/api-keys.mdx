@@ -133,6 +133,7 @@ Every claim Silo recognizes is listed here. In the collection claims, `<p>` is t
 | `media:create` | Upload, rename, and move media assets |
 | `media:delete` | Delete media assets |
 | `media:replace` | Replace the file behind an existing asset (keeps id, name, and URL) |
+| `media:<folder>:create`, `:delete`, `:replace` | The same writes, confined to one folder and every folder inside it, e.g. `media:/marketing:create` |
 | `media:purge` | Empty the entire media library (requires `media:delete` too) |
 | `media:configure` | Change media storage settings (bucket, credentials, allowed types) — root-only |
 | `keys:read` | List API keys |
