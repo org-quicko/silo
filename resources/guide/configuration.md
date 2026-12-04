@@ -82,11 +82,11 @@ max_files   = 5               # kept as silo.log.1 ... silo.log.5
 [webhooks]
 enabled                 = true   # false disables matching, schedules, and deliveries
 allow_private_urls      = false  # true allows loopback/private/link-local targets
-timeout_ms              = 10000  # per-attempt HTTP deadline (500..60000)
+timeout_ms              = 10000  # per-attempt HTTP deadline (1000..60000)
 max_attempts            = 5      # delivery attempts before failing (1..20)
-retry_base_seconds      = 15     # base exponential backoff delay (1..3600)
-max_concurrency         = 8      # server-wide concurrent deliveries (1..64)
-delivery_retention_days = 30     # days terminal deliveries survive (0 = unlimited up to cap)
+retry_base_seconds      = 10     # base exponential backoff delay (1..3600)
+max_concurrency         = 5      # server-wide concurrent deliveries (1..50)
+delivery_retention_days = 14     # days terminal deliveries survive (0..365; 0 = unlimited up to cap)
 
 # Plugins. An *ordered* array: the order is hook dispatch order. This says
 # *which* plugins load. What each may do is a grant in the store, and `claims`

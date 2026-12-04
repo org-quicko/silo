@@ -16,7 +16,7 @@ and every decision (D1–D119) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION
 
 ## Where things stand
 
-*Last updated: 2026-12-04. Version 1.7.0 (root `package.json`, D28).*
+*Last updated: 2026-12-04. Version 1.8.0 (root `package.json`, D28).*
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
@@ -179,7 +179,10 @@ one); `docs/` is the public Mintlify site.
   are in [milestones.md](resources/design/milestones.md) §12.
   [IDEAS.md](IDEAS.md) holds loose ideas.
 
-**Most recent changes:** an MCP client can upload media (D119):
+**Most recent changes:** the 1.8.0 release note is
+[resources/release-notes/1.8.0.md](resources/release-notes/1.8.0.md), and
+the configuration guide's `[webhooks]` block now shows the defaults the
+server applies. Before that, an MCP client can upload media (D119):
 `upload_media` takes a `filename`, an optional `folder` and exactly one of
 `content_base64` or `text`, and goes to `POST /api/media` as multipart with
 the caller's key, so media claims and allowed extensions decide; the MCP

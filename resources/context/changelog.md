@@ -4,6 +4,18 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **1.8.0 has a release note (2026-12-04).**
+  `resources/release-notes/1.8.0.md` covers durable outbound webhooks (D116),
+  media write claims per folder (D117), the server log in the admin (D118) and
+  MCP `upload_media` (D119), with upgrade notes: a `manage` key minted before
+  1.8.0 lacks `webhooks:read`, `SILO_WEBHOOKS_ENABLED` is strict, private
+  endpoints need `allow_private_urls`, and a 1.7.x server refuses a folder
+  claim. The `[webhooks]` block in `resources/guide/configuration.md` showed
+  defaults and ranges the server never applied (`retry_base_seconds` 15,
+  `max_concurrency` 8 up to 64, `delivery_retention_days` 30, `timeout_ms`
+  from 500); it now shows `WebhooksDefaults` and the loader's bounds (10, 5
+  up to 50, 14 up to 365, from 1000).
+
 - **MCP media upload (D119, 2026-12-04).** `upload_media` joins `MediaTools`:
   `filename`, an optional `folder`, and exactly one of `content_base64` (a
   `data:` URL prefix and line breaks accepted, decoded with
