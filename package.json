@@ -1,6 +1,6 @@
 {
   "name": "silo",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "A minimal, self-hostable headless CMS in TypeScript on Bun and Hono",
   "private": true,
   "type": "module",
@@ -27,7 +27,7 @@
     "@types/bun": "^1.4.5",
     "@types/node": "^20.19.43",
     "@types/tar": "^6.1.13",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "tar": "^7.5.24",
     "typescript": "^7.0.2"
   }
