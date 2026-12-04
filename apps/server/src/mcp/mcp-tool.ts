@@ -1,9 +1,13 @@
-/** The HTTP request a tool call becomes. `path` is under `/api/`; `body` is sent as JSON. */
+/**
+ * The HTTP request a tool call becomes. `path` is under `/api/`; `body` is
+ * sent as JSON, `form` as `multipart/form-data` for a route that takes a file.
+ */
 export interface McpToolRequest {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   query?: Record<string, string | undefined>;
   body?: unknown;
+  form?: FormData;
 }
 
 /** The MCP tool annotations, as the spec names them. */

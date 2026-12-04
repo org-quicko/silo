@@ -1074,7 +1074,7 @@ does, and forwards `Host` and the `X-Forwarded-*` pair with it, so
 `RequestUtils.getBaseUrl` roots media URLs where the client reached the instance
 instead of answering `""` as it does for a plugin.
 
-**The catalog is hand-written, like `openapi.json`.** Nineteen tools in five
+**The catalog is hand-written, like `openapi.json`.** Twenty tools in five
 groups — `InstanceTools`, `CollectionTools`, `EntryTools`, `SearchTools`,
 `MediaTools` — each a name, a description written for a model, a closed JSON
 Schema for its arguments, the spec's annotations, and the mapping to a request.
@@ -1085,7 +1085,16 @@ Arguments are checked against the tool's schema by AJV before anything is
 dispatched. A wrong shape is a JSON-RPC `-32602`, because the route was never
 reached and there is nothing it refused; a route's `4xx` is a *result* with
 `isError: true`, because that is the answer the model has to read and correct.
-Media has read tools only: a tool call carries JSON and an upload carries bytes.
+`upload_media` (D119) is the one tool whose request is not JSON: `ToolUpload`
+turns `filename`, an optional `folder` and exactly one of `content_base64` or
+`text` into the `multipart/form-data` body `POST /api/media` reads
+(`McpToolRequest.form`), so the upload route's claims (D117), allow-list and
+extension-derived type apply unchanged. "Exactly one" is checked in code, not
+by a top-level `oneOf`, which some model APIs refuse. The file travels inside the
+JSON-RPC message, so `[http] max_json_body_size_mb` bounds it (about 3 MB of
+file at the 4 MB default); a larger file goes to `POST /api/media` directly.
+There is no `url` source: a server-side fetch on behalf of any `media:create`
+key is an SSRF surface.
 
 **Stateless, and a key is required.** No `Mcp-Session-Id` is issued, `GET` and
 `DELETE` answer `405`, and there is no SSE stream: the server never initiates a
@@ -1094,7 +1103,7 @@ already carries the credential, so a session would be state with nothing to
 remember. A `POST` without a key is `401` with a `WWW-Authenticate: Bearer`
 challenge even where a plain `GET` would be public — a client with no key
 configured has nothing to call and should learn that at connect time, not as
-nineteen refusals. OAuth is not offered; the key is the credential, and every
+twenty refusals. OAuth is not offered; the key is the credential, and every
 client silo documents has a place for a bearer header or an environment
 variable.
 

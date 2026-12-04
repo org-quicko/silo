@@ -118,9 +118,10 @@ Every key sees the same tool list. What differs is which calls succeed. The clai
 | `search` | Text search across one collection, environment, or everything | `entries:read` where it looks |
 | `list_media` | Media catalog, filtered and paged | public read (the MCP endpoint still needs a key) |
 | `get_media` | One asset's catalog record | public read (the MCP endpoint still needs a key) |
+| `upload_media` | Add a file, sent as base64 or text | `media:create`, or `media:<folder>:create` where it lands |
 
 <Note>
-  Media uploads have no MCP tool — a tool call carries JSON and a file is bytes. Upload media directly with `POST /api/media`.
+  `upload_media` takes a `filename`, an optional `folder`, and exactly one of `content_base64` or `text`. The file travels inside the MCP message, so `[http] max_json_body_size_mb` limits it: about 3 MB of file at the 4 MB default. Upload larger files directly with `POST /api/media`. Refer to the uploaded asset in an entry as `silo://media/<id>`.
 </Note>
 
 `list_entries` and `search` accept the same `filter`, `sort`, `limit`, and `offset` parameters as the HTTP routes. The filter is the JSON AST described in the HTTP API guide, passed as an object.

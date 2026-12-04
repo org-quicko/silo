@@ -1,5 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import Ajv2020 from "ajv/dist/2020";
+import { McpInvalidParamsError } from "../../src/mcp/mcp-invalid-params-error";
 import { McpToolCatalog } from "../../src/mcp/mcp-tool-catalog";
 
 /**
@@ -20,7 +21,7 @@ describe("MCP tool catalog", () => {
       expect(tool.description.length).toBeGreaterThan(20);
       expect(() => ajv.compile(tool.inputSchema)).not.toThrow();
     }
-    expect(names.size).toBeGreaterThanOrEqual(19);
+    expect(names.size).toBeGreaterThanOrEqual(20);
   });
 
   test("descriptors carry what tools/list needs and never the request mapping", () => {
@@ -40,6 +41,8 @@ describe("MCP tool catalog", () => {
     expect(readOnly("create_entry")).toBe(false);
     expect(readOnly("delete_collection")).toBe(false);
     expect(catalog.find("delete_entry")!.annotations.destructiveHint).toBe(true);
+    expect(readOnly("upload_media")).toBe(false);
+    expect(catalog.find("upload_media")!.annotations.destructiveHint).toBe(false);
   });
 
   test("scoped tools address the canonical /environments paths and encode segments", () => {
@@ -105,8 +108,55 @@ describe("MCP tool catalog", () => {
     });
   });
 
+  describe("upload_media", () => {
+    const upload = catalog.find("upload_media")!;
+    const fileOf = (args: Record<string, unknown>) => upload.request(args).form!.get("file") as File;
+
+    test("sends text as a multipart file to POST /api/media, with the folder", async () => {
+      const request = upload.request({ filename: "notes.md", folder: "docs/drafts", text: "# Héllo" });
+      expect(request.method).toBe("POST");
+      expect(request.path).toBe("/api/media");
+      expect(request.body).toBeUndefined();
+      expect(request.form!.get("folder")).toBe("docs/drafts");
+      const file = request.form!.get("file") as File;
+      expect(file.name).toBe("notes.md");
+      expect(await file.text()).toBe("# Héllo");
+    });
+
+    test("decodes content_base64, line breaks and a data: URL prefix included", async () => {
+      const png = [137, 80, 78, 71, 13, 10, 26, 10];
+      const encoded = Buffer.from(png).toString("base64");
+      for (const content_base64 of [encoded, `${encoded.slice(0, 4)}\n${encoded.slice(4)}`, `data:image/png;base64,${encoded}`]) {
+        const file = fileOf({ filename: "dot.png", content_base64 });
+        expect([...new Uint8Array(await file.arrayBuffer())]).toEqual(png);
+      }
+      expect(upload.request({ filename: "dot.png", content_base64: encoded }).form!.has("folder")).toBe(false);
+    });
+
+    test("refuses neither, both, or bad base64 as invalid params", () => {
+      for (const args of [
+        { filename: "a.txt" },
+        { filename: "a.txt", text: "x", content_base64: "eA==" },
+        { filename: "a.png", content_base64: "not base64!" },
+      ]) {
+        expect(() => upload.request(args)).toThrow(McpInvalidParamsError);
+      }
+    });
+  });
+
   test("every request stays under /api/", () => {
-    const sample = { project: "p", env: "e", collection: "c", id: "i", rev: 1, data: {}, schema: {}, q: "x" };
+    const sample = {
+      project: "p",
+      env: "e",
+      collection: "c",
+      id: "i",
+      rev: 1,
+      data: {},
+      schema: {},
+      q: "x",
+      filename: "f.txt",
+      text: "x",
+    };
     for (const tool of catalog.all()) {
       expect(tool.request(sample).path.startsWith("/api/")).toBe(true);
     }

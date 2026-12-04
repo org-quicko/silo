@@ -36,7 +36,10 @@ export class McpToolRunner {
     }
 
     const init: RequestInit = { method: request.method, headers };
-    if (request.body !== undefined) {
+    if (request.form !== undefined) {
+      // No content-type of our own: the runtime writes it, with the boundary.
+      init.body = request.form;
+    } else if (request.body !== undefined) {
       headers.set("content-type", "application/json");
       init.body = JSON.stringify(request.body);
     }

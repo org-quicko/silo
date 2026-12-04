@@ -153,13 +153,22 @@ project, environment and collection the call names.
 | `search` | text search of one collection, one environment, or everything | `entries:read` where it looks |
 | `list_media` | the media catalog, filtered and paged | public read (the MCP endpoint still needs a key) |
 | `get_media` | one asset's catalog record | public read (the MCP endpoint still needs a key) |
+| `upload_media` | add a file, sent as base64 or text | `media:create`, or `media:<folder>:create` where it lands |
 
 `list_entries` and `search` take the same `filter`, `sort`, `limit` and
 `offset` the HTTP routes take. The filter is the JSON AST described in
 [http-api.md](http-api.md#list-queries), passed as an object.
 
-Media uploads have no tool. A tool call carries JSON, and a file is bytes. Use
-`POST /api/media`.
+`upload_media` takes a `filename` with its extension, an optional `folder`,
+and exactly one of `content_base64` (the bytes, base64-encoded; a `data:` URL
+works too) or `text` (stored as UTF-8, for SVG, Markdown, CSV or JSON). It is a
+`POST /api/media` made with the client's key, so the same claims, allowed
+extensions and served type apply as for any upload. The answer is the asset's
+catalog record. Put it in an entry's media field as `silo://media/<id>`.
+
+The file travels inside the MCP message, and `[http] max_json_body_size_mb`
+limits that message. At the 4 MB default, the largest file is about 3 MB once
+it is base64-encoded. Upload a larger file with `POST /api/media`.
 
 ## What the model sees
 
