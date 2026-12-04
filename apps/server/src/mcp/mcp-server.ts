@@ -25,7 +25,8 @@ export class McpServer {
     "silo is a headless CMS. Content lives in entries; entries live in collections; a collection has a JSON Schema " +
     "and belongs to one environment of one project. Start with whoami, then list_projects, list_environments and " +
     "list_collections to find your way, and read get_schema before you create or update an entry. Updates and deletes " +
-    "take the rev you last read. Every tool is checked against the key's claims; a refusal names the missing claim.";
+    "take the rev you last read. upload_media adds a file; an entry refers to it as silo://media/<id>. Every tool is " +
+    "checked against the key's claims; a refusal names the missing claim.";
 
   private readonly validator = new McpArgumentValidator();
 

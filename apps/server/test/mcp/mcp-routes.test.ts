@@ -365,5 +365,81 @@ describe("POST /api/mcp", () => {
       const items = (listed.result as McpToolResult).structuredContent as { items: { id: string; url: string }[] };
       expect(items.items.map((item) => item.id)).toEqual([asset.id]);
     });
+
+    describe("upload_media", () => {
+      interface Asset {
+        id: string;
+        filename: string;
+        folder: string;
+        size: number;
+      }
+
+      const served = async (id: string) => app.request(`http://silo.test/media/${id}`);
+
+      test("text and base64 land in the library and are served back byte for byte", async () => {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+        const fromText = (await call(rootKey, "upload_media", {
+          filename: "logo.svg",
+          folder: "brand",
+          text: svg,
+        })).result as McpToolResult;
+        expect(fromText.isError).toBeUndefined();
+        const logo = fromText.structuredContent as unknown as Asset;
+        expect(logo).toMatchObject({ filename: "logo.svg", folder: "/brand", size: svg.length });
+        expect(await (await served(logo.id)).text()).toBe(svg);
+
+        const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+        const fromBytes = (await call(rootKey, "upload_media", {
+          filename: "dot.png",
+          content_base64: Buffer.from(png).toString("base64"),
+        })).result as McpToolResult;
+        const dot = fromBytes.structuredContent as unknown as Asset;
+        expect(dot.folder).toBe("");
+        expect(new Uint8Array(await (await served(dot.id)).arrayBuffer())).toEqual(png);
+
+        const fetched = (await call(rootKey, "get_media", { id: dot.id })).result as McpToolResult;
+        expect((fetched.structuredContent as unknown as Asset).filename).toBe("dot.png");
+      });
+
+      test("a key without media:create is refused by the route, naming the claim", async () => {
+        const reply = await call(narrowKey, "upload_media", { filename: "a.txt", text: "x" });
+        const result = reply.result as McpToolResult;
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain("forbidden (403)");
+        expect(result.content[0].text).toContain('"media:create"');
+        expect(await service.media.list({})).toMatchObject({ total: 0 });
+      });
+
+      test("a folder claim reaches its folder and subfolders, not a sibling", async () => {
+        const folderKey = (await service.keys.create("marketing", ["media:/marketing:create"])).secret;
+
+        const inside = (await call(folderKey, "upload_media", {
+          filename: "a.txt",
+          folder: "marketing/2026",
+          text: "x",
+        })).result as McpToolResult;
+        expect(inside.isError).toBeUndefined();
+
+        const outside = (await call(folderKey, "upload_media", {
+          filename: "b.txt",
+          folder: "sales",
+          text: "x",
+        })).result as McpToolResult;
+        expect(outside.isError).toBe(true);
+        expect(outside.content[0].text).toContain('"media:/sales:create"');
+      });
+
+      test("missing content or bad base64 is -32602 and uploads nothing", async () => {
+        const none = await call(rootKey, "upload_media", { filename: "a.txt" });
+        expect(none.error?.code).toBe(-32602);
+        expect(none.error?.message).toContain("exactly one of content_base64 or text");
+
+        const garbled = await call(rootKey, "upload_media", { filename: "a.png", content_base64: "%%%" });
+        expect(garbled.error?.code).toBe(-32602);
+        expect(garbled.error?.message).toContain("not valid base64");
+
+        expect(await service.media.list({})).toMatchObject({ total: 0 });
+      });
+    });
   });
 });

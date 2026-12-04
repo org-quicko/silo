@@ -88,7 +88,7 @@ export class LlmsTxt {
       "4. Before calling `create_entry` or `update_entry`, read `get_schema` and omit reserved fields (`id`, `rev`, `seq`, `created_at`, `updated_at`).",
       "5. For `update_entry` and `delete_entry`, pass the `rev` from your latest read. `update_entry` replaces the entire entry document (not a partial patch); stale revisions return `conflict (409)`.",
       "6. Invalid tool names or schema mismatches return JSON-RPC `-32602` before reaching any route; HTTP 4xx refusals (missing claims, schema errors, conflicts) return a tool result with `isError: true` and `code (status): message`.",
-      "7. Media file uploads carry binary bytes and have no MCP tool; upload files directly with `POST /api/media` (`multipart/form-data` `file` field).",
+      "7. Upload a file with `upload_media` (`filename` plus exactly one of `content_base64` or `text`; needs `media:create`, or `media:<folder>:create` for its folder) and put it in an entry as `silo://media/<id>`. The whole call must fit `[http] max_json_body_size_mb` (4 MB by default, about 3 MB of file once base64-encoded); send larger files to `POST /api/media` (`multipart/form-data` `file` field).",
       "",
       "### Available MCP tools",
       "",

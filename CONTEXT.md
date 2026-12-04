@@ -12,11 +12,11 @@ A minimal, self-hostable headless CMS. You define collections with JSON Schema
 and get generated admin forms and a CRUD API. You can move all the data
 anywhere with export/import. What sets it apart is **portability**: standard
 schemas, pluggable storage, and one command to clone an instance. The vision
-and every decision (D1–D118) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+and every decision (D1–D119) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## Where things stand
 
-*Last updated: 2026-12-03. Version 1.7.0 (root `package.json`, D28).*
+*Last updated: 2026-12-04. Version 1.7.0 (root `package.json`, D28).*
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
@@ -129,7 +129,9 @@ one); `docs/` is the public Mintlify site.
 - **API surface.** REST under `/api`
   ([resources/openapi.json](resources/openapi.json) is hand-written, kept in
   step by hand, and served openly at `GET /openapi.json`), MCP at
-  `POST /api/mcp` plus the `silo mcp` stdio bridge (D86), open MCP tool
+  `POST /api/mcp` plus the `silo mcp` stdio bridge (D86), with
+  `upload_media` sending a file as base64 or text through `POST /api/media`
+  (D119), open MCP tool
   listing at `GET /mcp`, `GET /llms.txt` for agent discovery (D114),
   and clients for TypeScript (D61, D71), Java (D69, D87) and Dart (D91) —
   including `PATCH` (`patch()`) on collections across all three clients (D115).
@@ -177,7 +179,12 @@ one); `docs/` is the public Mintlify site.
   are in [milestones.md](resources/design/milestones.md) §12.
   [IDEAS.md](IDEAS.md) holds loose ideas.
 
-**Most recent changes:** the server log can be read in the admin (D118):
+**Most recent changes:** an MCP client can upload media (D119):
+`upload_media` takes a `filename`, an optional `folder` and exactly one of
+`content_base64` or `text`, and goes to `POST /api/media` as multipart with
+the caller's key, so media claims and allowed extensions decide; the MCP
+message's JSON ceiling caps the file at about 3 MB by default. Before that,
+the server log can be read in the admin (D118):
 `LogBuffer` keeps the last 2000 lines, `GET /api/logs` serves them as a page
 or a live NDJSON follow behind a new root-only `logs:read`, and Settings →
 Logs follows it without choking on a busy log. Before that, media write claims

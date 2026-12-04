@@ -4,6 +4,22 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **MCP media upload (D119, 2026-12-04).** `upload_media` joins `MediaTools`:
+  `filename`, an optional `folder`, and exactly one of `content_base64` (a
+  `data:` URL prefix and line breaks accepted, decoded with
+  `Uint8Array.fromBase64`) or `text` (stored as UTF-8). `ToolUpload` builds the
+  `multipart/form-data` body and `McpToolRunner` sends it when a request carries
+  `McpToolRequest.form`, leaving the content type and boundary to the runtime.
+  The call lands on `POST /api/media` with the caller's key, so
+  `media:create` or a D117 folder claim, the extension allow-list and the
+  extension-derived type apply unchanged. Neither or both contents, or base64
+  that does not decode, is `-32602`, checked in code because a top-level
+  `oneOf` is refused by some model APIs. The JSON-RPC message carries the file,
+  so `[http] max_json_body_size_mb` bounds it (about 3 MB of file at the 4 MB
+  default). The server's MCP instructions, `llms.txt`, both MCP guides, the
+  `/api/mcp` description in `openapi.json`, §8.6 of the design and the
+  architecture and repo map say so; the catalog is twenty tools.
+
 - **The server log in the admin (D118, 2026-12-03).** `LogBuffer`
   (`apps/server/src/logging/`) keeps the last 2000 lines that passed `[log]
   level` as structured `LogRecord`s — `seq`, `ts`, `level`, `msg` cut at 1024
