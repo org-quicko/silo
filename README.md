@@ -64,7 +64,7 @@ Sigstore keyless, and GPG.
 
 ### From source
 
-Requires Bun 1.3 or later.
+Requires Bun 1.4.5 or later.
 
 ```sh
 bun install

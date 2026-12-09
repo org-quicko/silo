@@ -6,6 +6,7 @@ import { EntryUtils } from "../../domain/entry-utils";
 import { ConflictError } from "../../errors/conflict-error";
 import { MediaCatalog } from "../../media/media-catalog";
 import { MediaExtensions } from "../../media/media-extensions";
+import { MediaImageMeasure } from "../../media/media-image-measure";
 import { MediaLinks } from "../../media/media-links";
 import { MediaDisposition } from "../../media/media-disposition";
 import { MediaPaths } from "../../media/media-paths";
@@ -180,6 +181,8 @@ export class MediaAssetService {
     const id = EntryUtils.newID();
     const blobKey = MediaPaths.blobKey(id);
     const contentType = MimeUtils.lookup(filename);
+    // Outside the lock: a header read, but one no other write should wait on.
+    const dimensions = await MediaImageMeasure.fields(fileData, contentType);
 
     const view = await this.context.withWriteLock(async () => {
       // Bytes first: a blob with no catalog record is an orphan reconcile can
@@ -199,6 +202,7 @@ export class MediaAssetService {
         hash: crypto.createHash("sha256").update(fileData).digest("hex"),
         state: "active",
         tags: [],
+        ...dimensions,
       };
       return MediaCatalog.toView(
         await this.catalog.putAsset(id, asset),
@@ -280,11 +284,16 @@ export class MediaAssetService {
         contentDisposition: MediaDisposition.header(contentType, asset.filename),
       });
 
+      // The old picture's size goes with its bytes (D120), never spread
+      // forward: a replace with another size would otherwise keep labelling
+      // the new picture with the old one's width.
+      const { width: _width, height: _height, ...kept } = asset;
       const replaced: MediaAsset = {
-        ...asset,
+        ...kept,
         size: fileData.length,
         content_type: contentType,
         hash: crypto.createHash("sha256").update(fileData).digest("hex"),
+        ...(await MediaImageMeasure.fields(fileData, contentType)),
       };
       const [result] = await this.usageCounter.withCounts([
         await this.catalog.putAsset(id, replaced),

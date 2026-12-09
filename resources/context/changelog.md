@@ -4,6 +4,34 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **Resized images for `srcset` (D120, 2026-12-09).** `/media/{id}?w=`
+  answers a WebP copy 512, 1024, 2048 or 4096 px wide, never enlarged, at
+  quality 90 or `lossless=true`; `h`, `format`, `quality` and any other
+  width are a `400`. `MediaImageRequest` parses, `MediaImageEncoder` is the
+  one class calling `Bun.Image` (no dependency added), `MediaImageDelivery`
+  asks the catalog, then `FsMediaImageCache` (`<data>/cache/images/<id>/<hash>.w<width>.<q90|lossless>.v1.webp`,
+  outside `BlobStorage`, swept hourly by `MediaImageCacheSweepTimer` under
+  1 GiB), then resizes inside `MediaImageGate` (`max(2, cores/2)` at once,
+  64 waiting, else `MediaImageBusyError` → `503`, duplicate requests share
+  one resize). A type that is not resized, an upload past 64 MiB or 50 MP, a
+  decode failure, or a full-width copy no smaller than the upload is answered
+  with the upload under the copy's `ETag`. `GET /media/:idOrKey` moved to
+  `http/routes/media-stream-routes.ts` unchanged for requests without `w`.
+  `MediaSrcset` gives each media API record a `srcset` whose every label is
+  the width its URL answers, on `MediaLinks.routeFor` (`base_url` or
+  relative, never the bucket). The stated Bun minimum is 1.4.5.
+
+- **Picture sizes in the media catalog (D120, 2026-12-09).**
+  `_media` records an upload's upright `width` and `height` for JPEG, PNG and
+  WebP (`MediaImageMeasure`, `Bun.Image`'s `metadata()`, EXIF orientation
+  applied), measured outside the write lock on upload and re-measured on
+  replace, where the old pair is dropped rather than spread forward. Both or
+  neither: `MediaCatalog.toAsset` keeps a pair only when both are positive
+  integers. The media API and `openapi.json`'s `MediaAsset` return them.
+  `silo media measure` (`MediaMeasurer`) fills in assets stored earlier,
+  measuring each unlocked and writing only if the record still names the bytes
+  measured. They are what D120's `srcset` labels are written from.
+
 - **1.8.0 has a release note (2026-12-04).**
   `resources/release-notes/1.8.0.md` covers durable outbound webhooks (D116),
   media write claims per folder (D117), the server log in the admin (D118) and

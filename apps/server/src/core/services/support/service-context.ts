@@ -1,6 +1,7 @@
 import type { MediaConfig } from "../../../config/media-config";
 import type { Storage } from "../../ports/storage";
 import type { BlobStorage } from "../../ports/blob-storage";
+import type { MediaImageCache } from "../../ports/media-image-cache";
 import { MediaExtensions } from "../../media/media-extensions";
 import type { Searcher } from "../../search/searcher";
 import type { Hooks } from "../../hooks/hooks";
@@ -65,6 +66,10 @@ export class ServiceContext {
    *  without a config, which only a test or an embedder does. */
   private limits: ImportLimits | undefined;
 
+  /** Where resized copies are kept (D120). Absent, every `?w=` request
+   *  resizes again: a service built without a data directory caches nothing. */
+  private images: MediaImageCache | undefined;
+
   constructor(
     store: Storage,
     blobStorage: BlobStorage,
@@ -96,6 +101,14 @@ export class ServiceContext {
 
   useStagingDirectory(directory: string): void {
     this.staging = directory;
+  }
+
+  get imageCache(): MediaImageCache | undefined {
+    return this.images;
+  }
+
+  useImageCache(cache: MediaImageCache): void {
+    this.images = cache;
   }
 
   /** The ceilings a streamed import is held to, or `undefined` for none. */

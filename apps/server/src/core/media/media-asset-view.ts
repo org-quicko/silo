@@ -15,4 +15,7 @@ export interface MediaAssetView extends MediaAsset {
   created_at: string;
   updated_at: string;
   usage_count?: number;
+  /** A ready-made `srcset` on silo's own route, for a picture whose size is
+   *  recorded (D120). Absent wherever a label could be wrong. */
+  srcset?: string;
 }

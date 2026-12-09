@@ -14,7 +14,7 @@ export class MediaTools {
       name: "list_media",
       title: "List media",
       description:
-        "Page through the media library's catalog records: id, filename, folder, tags, content type, size and url. An entry refers to an asset as silo://media/<id>. Open to any valid key (no claim required).",
+        "Page through the media library's catalog records: id, filename, folder, tags, content type, size, url, and for a picture its width, height and a ready-made srcset. An entry refers to an asset as silo://media/<id>. Open to any valid key (no claim required).",
       inputSchema: ToolSchemas.object({
         q: { type: "string", description: "Text to match against filenames and tags." },
         folder: { type: "string", description: "Folder path to list, e.g. images/hero." },

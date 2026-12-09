@@ -3,6 +3,7 @@ import { HttpDefaults } from "../../config/http-defaults";
 import { WebhooksDefaults } from "../../config/webhooks-defaults";
 import { SiloServer } from "../../http/server";
 import { SiloRuntime } from "../runtime/silo-runtime";
+import { MediaImageCacheSweepTimer } from "../runtime/media-image-cache-sweep-timer";
 import { TrashSweepTimer } from "../runtime/trash-sweep-timer";
 import { WebhookRuntimeTimer } from "../runtime/webhook-runtime-timer";
 import { BootId } from "../../runtime/boot-id";
@@ -221,6 +222,9 @@ export class ServeCommand {
     // wall clock, not by traffic, and an instance nobody is using is exactly
     // the one whose trash should still empty (D113).
     const sweep = TrashSweepTimer.start(service.trash, logger);
+    // Resized copies of replaced or deleted images, and the oldest past the
+    // cache's ceiling (D120).
+    const imageSweep = MediaImageCacheSweepTimer.start(service.media, logger);
     const webhookTimer = WebhookRuntimeTimer.start(service.webhooks, logger);
 
     logger.info("listening", {
@@ -243,6 +247,7 @@ export class ServeCommand {
       setTimeout(() => process.exit(code), ServeCommand.ShutdownGraceMs).unref?.();
       clearInterval(heartbeat);
       clearInterval(sweep);
+      clearInterval(imageSweep);
       try {
         logger.info("shutting down");
         server.stop();

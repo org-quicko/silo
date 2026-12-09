@@ -4,6 +4,8 @@ import { SystemCollections } from "../domain/system-collections";
 import type { MediaAsset } from "./media-asset";
 import type { MediaAssetView } from "./media-asset-view";
 import type { MediaFolderMove } from "./media-folder-move";
+import { MediaImageMeasure } from "./media-image-measure";
+import { MediaSrcset } from "./media-srcset";
 import type { MediaLinks } from "./media-links";
 
 /**
@@ -57,11 +59,16 @@ export class MediaCatalog {
       hash: typeof data.hash === "string" ? data.hash : "",
       state: data.state === "deleting" ? "deleting" : "active",
       tags: Array.isArray(data.tags) ? data.tags.filter((t): t is string => typeof t === "string") : [],
+      // Both or neither (D120): half a size cannot label a `srcset`.
+      ...(MediaImageMeasure.valid(data.width) && MediaImageMeasure.valid(data.height)
+        ? { width: data.width, height: data.height }
+        : {}),
     };
   }
 
   static toView(e: Entry, usageCount?: number, links?: MediaLinks): MediaAssetView {
     const asset = MediaCatalog.toAsset(e);
+    const srcset = MediaSrcset.for(links ? links.routeFor(e.id) : MediaCatalog.url(e.id), asset);
     return {
       ...asset,
       id: e.id,
@@ -73,6 +80,7 @@ export class MediaCatalog {
       created_at: typeof e.created_at === "string" ? e.created_at : e.created_at.toISOString(),
       updated_at: typeof e.updated_at === "string" ? e.updated_at : e.updated_at.toISOString(),
       ...(usageCount === undefined ? {} : { usage_count: usageCount }),
+      ...(srcset ? { srcset } : {}),
     };
   }
 

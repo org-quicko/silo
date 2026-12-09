@@ -4157,7 +4157,7 @@
                     "Media"
                 ],
                 "summary": "Stream an asset's bytes",
-                "description": "Outside `/api`, outside the auth middleware, and not authenticated.\nCarries an `ETag` of the content hash and answers `304` to a matching\n`If-None-Match`. Cached for an hour and deliberately not `immutable`,\nbecause what an id points at can be replaced.\n\nSince D80 the body is read from the store as it is sent and never held\nwhole, and a single `Range: bytes=...` is honoured with a `206`. A whole\nanswer is sent with chunked transfer encoding and no `Content-Length`; a\nranged answer states the object's size in `Content-Range`.\n\nSince D83 every answer carries `X-Content-Type-Options: nosniff` and\n`Content-Security-Policy: sandbox`, because this origin also serves the\nadmin and its saved keys. Images, video, audio and PDF are `inline`; an\nSVG, and any other type, is an `attachment`, so a browser downloads it\nrather than rendering it here. An `<img>` still draws it. The content\ntype is the one recorded at upload, read off the filename's extension.\n`?download=true` makes every type an `attachment` (D100).\n\nSince D101 every answer carries `Access-Control-Allow-Origin: *`, and a\npreflight allows `GET` and `HEAD` only, so a page on another origin can\n`fetch` the bytes. No credentials are involved: the route reads none.\n",
+                "description": "Outside `/api`, outside the auth middleware, and not authenticated.\nCarries an `ETag` of the content hash and answers `304` to a matching\n`If-None-Match`. Cached for an hour and deliberately not `immutable`,\nbecause what an id points at can be replaced.\n\nSince D80 the body is read from the store as it is sent and never held\nwhole, and a single `Range: bytes=...` is honoured with a `206`. A whole\nanswer is sent with chunked transfer encoding and no `Content-Length`; a\nranged answer states the object's size in `Content-Range`.\n\nSince D83 every answer carries `X-Content-Type-Options: nosniff` and\n`Content-Security-Policy: sandbox`, because this origin also serves the\nadmin and its saved keys. Images, video, audio and PDF are `inline`; an\nSVG, and any other type, is an `attachment`, so a browser downloads it\nrather than rendering it here. An `<img>` still draws it. The content\ntype is the one recorded at upload, read off the filename's extension.\n`?download=true` makes every type an `attachment` (D100).\n\nSince D101 every answer carries `Access-Control-Allow-Origin: *`, and a\npreflight allows `GET` and `HEAD` only, so a page on another origin can\n`fetch` the bytes. No credentials are involved: the route reads none.\n\nSince D120 `?w=512|1024|2048|4096` answers a WebP copy that wide, never\nwider than the upload, at quality 90 or with `lossless=true` lossless. A\ncopy is made on the first request and kept in a cache on the server's\ndisk. It carries its own `ETag` (`\"<hash>.w<width>.<q90|lossless>.v1\"`),\na `Content-Length`, no `Accept-Ranges`, and ignores `Range`. An asset\nthat is not a JPEG, PNG or WebP, is past 64 MiB or 50 megapixels, cannot\nbe decoded, or whose copy at its own width would not be smaller, is\nanswered with the upload itself under the copy's `ETag`. A request\nwithout `w` is unchanged. Build a `srcset` from the asset's `srcset`\nfield: on a bucket-backed instance its `url` is the bucket's, which\nignores `w`.\n",
                 "operationId": "streamMedia",
                 "security": [],
                 "parameters": [
@@ -4169,6 +4169,29 @@
                             "default": false
                         },
                         "description": "Send every type as an `attachment`, so a browser saves the file even\nwhen the link is on another origin and a `download` attribute is\nignored (D100). Only the literal string `true` opts in. It never makes\nan `attachment` type `inline`.\n"
+                    },
+                    {
+                        "name": "w",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "enum": [
+                                512,
+                                1024,
+                                2048,
+                                4096
+                            ]
+                        },
+                        "description": "A WebP copy this many pixels wide, the height following the aspect ratio, never wider than the upload (D120). Written exactly: `0512` or `512.0` is a `400`."
+                    },
+                    {
+                        "name": "lossless",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "description": "A lossless copy instead of the lossy one at quality 90. Only the literal `true` opts in, and it needs `w`."
                     },
                     {
                         "name": "If-None-Match",
@@ -4188,7 +4211,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The bytes.",
+                        "description": "The bytes, or with `w` a WebP copy (`image/webp`) or the upload standing in for it.",
                         "headers": {
                             "ETag": {
                                 "schema": {
@@ -4231,6 +4254,12 @@
                                     "type": "string",
                                     "format": "binary"
                                 }
+                            },
+                            "image/webp": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
                             }
                         }
                     },
@@ -4259,16 +4288,27 @@
                         }
                     },
                     "304": {
-                        "description": "The hash matched `If-None-Match`."
+                        "description": "The hash, or with `w` the copy's `ETag`, matched `If-None-Match`."
                     },
                     "400": {
-                        "description": "The identifier contained a path separator."
+                        "description": "The identifier contained a path separator; or `w` is not one of the four widths, `lossless=true` came without `w`, or the request named `h`, `format` or `quality`, which are not offered (D120)."
                     },
                     "404": {
                         "description": "No such asset."
                     },
                     "416": {
                         "description": "The range lies wholly outside the object. `Content-Range: bytes */<size>` names the size."
+                    },
+                    "503": {
+                        "description": "With `w`: every resize slot and waiting place is taken. Retry after `Retry-After` seconds.",
+                        "headers": {
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                },
+                                "description": "`1`."
+                            }
+                        }
                     }
                 }
             }
@@ -8233,6 +8273,20 @@
                     "usage_count": {
                         "type": "integer",
                         "description": "Present only where the caller asked for it, since counting is a query."
+                    },
+                    "width": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The picture's upright width in pixels, measured on upload and replace (D120). Present with `height` for a JPEG, PNG or WebP whose size is recorded; absent for every other type, for an asset stored before D120 until `silo media measure` runs, and where measuring failed.\n"
+                    },
+                    "height": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The picture's upright height in pixels. Present exactly when `width` is.\n"
+                    },
+                    "srcset": {
+                        "type": "string",
+                        "description": "A ready-made `srcset` on silo's own `/media/<id>` route, rooted at `base_url` when set and otherwise relative, never the bucket (D120): the offered widths narrower than the upload, then one candidate at the upload's own width labelled with it, e.g. `/media/<id>?w=512 512w, /media/<id>?w=1024 1024w, /media/<id>?w=2048 1536w`. Present for a JPEG, PNG or WebP whose size is recorded and within the resize ceilings; absent wherever a label could be wrong.\n"
                     }
                 }
             },
