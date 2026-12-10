@@ -4,10 +4,10 @@ import type { MediaAsset } from "../../media/media-asset";
 import type { MediaImageAnswer } from "../../media/media-image-answer";
 import { MediaImageDefaults } from "../../media/media-image-defaults";
 import { MediaImageEncoder } from "../../media/media-image-encoder";
-import type { MediaImageFallback, MediaImageOutcome } from "../../media/media-image-outcome";
+import type { MediaImageFallback } from "../../media/media-image-outcome";
 import type { MediaImageSpec } from "../../media/media-image-request";
 import { MediaImageVariant } from "../../media/media-image-variant";
-import type { MediaImageCacheSweep } from "../../ports/media-image-cache";
+import type { MediaCachedImage, MediaImageCacheSweep } from "../../ports/media-image-cache";
 import type { ServiceContext } from "../support/service-context";
 import type { MediaCatalogStore } from "./media-catalog-store";
 import { MediaImageGate } from "./media-image-gate";
@@ -48,15 +48,28 @@ export class MediaImageDelivery {
 
     if (!MediaImageDelivery.resizable(asset)) return { kind: "upload", etag };
 
-    const cached = await this.context.imageCache?.read(entry.id, variant);
+    // The cache only saves work: a name it refuses (a hash `reconcile`
+    // adopted from a blob key can hold "-") or a read that fails is a miss,
+    // never a 500.
+    const cached = await this.cached(entry.id, variant);
     if (cached?.kind === "upload") return { kind: "upload", etag };
     const filename = MediaImageDelivery.filename(asset, spec);
     if (cached) return { kind: "copy", etag, body: cached.body, size: cached.size, filename };
 
-    const outcome = await this.gate.run(`${entry.id}/${variant}`, () => this.make(entry.id, asset, variant, spec));
-    if (!outcome) return null;
-    if (outcome.kind === "upload") return { kind: "upload", etag };
-    return { kind: "copy", etag, body: new Blob([outcome.bytes]), size: outcome.bytes.byteLength, filename };
+    const made = await this.gate.run(`${entry.id}/${variant}`, () => this.make(entry.id, asset, variant, spec));
+    if (!made) return null;
+    if (made.kind === "upload") return { kind: "upload", etag };
+    return { kind: "copy", etag, body: made.body, size: made.body.size, filename };
+  }
+
+  /** The cache's answer, or `null` for a miss, whatever the cache throws or
+   *  rejects with. */
+  private async cached(id: string, variant: string): Promise<MediaCachedImage | null> {
+    try {
+      return (await this.context.imageCache?.read(id, variant)) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** Drops copies of assets that are gone or changed, then the oldest past
@@ -72,13 +85,15 @@ export class MediaImageDelivery {
     return cache.sweep(current);
   }
 
-  /** One resize, run inside the gate. `null` when the bytes are gone. */
+  /** One resize, run inside the gate. `null` when the bytes are gone. A copy
+   *  is one `Blob`, shared by every request that joined this resize, so a
+   *  burst for a new picture holds its bytes once. */
   private async make(
     id: string,
     asset: MediaAsset,
     variant: string,
     spec: MediaImageSpec
-  ): Promise<MediaImageOutcome | null> {
+  ): Promise<{ kind: "copy"; body: Blob } | { kind: "upload" } | null> {
     const blob = await this.context.blobStorage.get(asset.blob_key);
     if (!blob) return null;
     const outcome = await MediaImageEncoder.encode(blob.data, asset.content_type, spec);
@@ -89,7 +104,7 @@ export class MediaImageDelivery {
       // disk, a copy another request is reading on Windows) still answers.
       await cache.write(id, variant, outcome.kind === "copy" ? outcome.bytes : null).catch(() => {});
     }
-    return outcome;
+    return outcome.kind === "copy" ? { kind: "copy", body: new Blob([outcome.bytes]) } : { kind: "upload" };
   }
 
   /** Checked from the catalog before anything is read. */

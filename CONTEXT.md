@@ -71,8 +71,10 @@ one); `docs/` is the public Mintlify site.
   and `height`, measured on upload and replace; `silo media measure` fills
   in older ones. `?w=512|1024|2048|4096` answers a WebP copy that wide (or
   `lossless=true`), made with `Bun.Image` on first request and kept in
-  `<data>/cache/images/`, outside the blob store; each record carries a
-  ready-made `srcset` on silo's own route (D120).
+  `<data>/cache/images/`, outside the blob store and held under 1 GiB on
+  every write; at most 2 resizes run at once. Each record carries a
+  ready-made `srcset` on silo's own route, every URL versioned `&v=<hash8>`
+  (D120).
 - **Trash.** Deleting a project, environment, collection, entry, media asset
   or folder moves it to the trash instead of destroying it (D113). `_trash`
   holds one receipt per thing deleted on purpose and `_trash_items` the

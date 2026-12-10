@@ -4,6 +4,26 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **D120 review fixes (2026-12-10).** From the PR 66 review.
+  `FsMediaImageCache` holds its 1 GiB ceiling on every write (a running total,
+  counted from disk at the first write and reset by each sweep; a full cache
+  declines the write and the answer is still sent; an `.original` marker
+  counts 4 KiB), because the route is public and the hourly sweep alone let a
+  crawler fill the data disk. `MediaImageDelivery` treats a cache read that
+  throws as a miss, so an asset whose hash `reconcile` adopted from a blob key
+  (which can hold `-`) no longer answers `500` on every `?w=`, and shares one
+  `Blob` among requests that joined the same resize. `MediaImageGate` runs at
+  most 2 resizes (`MaxRunning`), not `max(2, cores/2)`: one resize can hold
+  ~270 MB. `MediaSrcset` adds `&v=<hash8>` to every candidate so a replace is
+  new URLs, and leaves out a narrower candidate taller than WebP's 16383 px
+  (`MediaImageDefaults.MaxWebpSide`, rounded as the encoder rounds), whose
+  URL would answer the wider upload. A Codex review of these fixes tightened
+  the cache's count: space is reserved before a write, a rename over a copy
+  stops counting the old one, a sweep adds what landed while it walked and
+  keeps counting files it could not remove, and a write declined since the
+  last sweep makes that sweep trim to 90% even at the ceiling. `v` is cut by
+  code point, and a cache lookup that throws synchronously is a miss too.
+
 - **1.9.0 has a release note (2026-12-10).**
   `resources/release-notes/1.9.0.md` covers resized images on
   `/media/{id}?w=` and the media API's `width`, `height` and `srcset` (D120),

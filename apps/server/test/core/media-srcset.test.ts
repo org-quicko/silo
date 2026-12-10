@@ -29,7 +29,7 @@ const labels = (srcset: string | undefined) => srcset?.split(", ").map((candidat
 describe("MediaSrcset", () => {
   test("narrower widths, then one candidate at the upload's own width", () => {
     expect(MediaSrcset.for(route, picture({}))).toBe(
-      `${route}?w=512 512w, ${route}?w=1024 1024w, ${route}?w=2048 1536w`
+      `${route}?w=512&v=abc 512w, ${route}?w=1024&v=abc 1024w, ${route}?w=2048&v=abc 1536w`
     );
   });
 
@@ -38,7 +38,7 @@ describe("MediaSrcset", () => {
   });
 
   test("an upload narrower than every width is one candidate at its own width", () => {
-    expect(MediaSrcset.for(route, picture({ width: 300, height: 200 }))).toBe(`${route}?w=512 300w`);
+    expect(MediaSrcset.for(route, picture({ width: 300, height: 200 }))).toBe(`${route}?w=512&v=abc 300w`);
   });
 
   test("an upload exactly 4096 wide lists 4096 once", () => {
@@ -57,6 +57,32 @@ describe("MediaSrcset", () => {
       "2048w",
       "4096w",
     ]);
+  });
+
+  test("each URL carries the upload's hash, so a replace is new URLs", () => {
+    const urls = (hash: string) => MediaSrcset.for(route, picture({ hash }))!.split(", ").map((c) => c.split(" ")[0]);
+    expect(urls("0123456789abcdef")[0]).toBe(`${route}?w=512&v=01234567`);
+    expect(urls("fedcba9876543210")).not.toEqual(urls("0123456789abcdef"));
+    expect(MediaSrcset.for(route, picture({ hash: "" }))).toBe(
+      `${route}?w=512 512w, ${route}?w=1024 1024w, ${route}?w=2048 1536w`
+    );
+  });
+
+  test("a narrower width whose copy would be taller than WebP allows is left out", () => {
+    // 600 x 20000: at 512 wide the copy would be 17067 px tall, past 16383,
+    // so that URL would answer the 600 px upload under a 512w label.
+    expect(labels(MediaSrcset.for(route, picture({ width: 600, height: 20_000 })))).toEqual(["600w"]);
+    // 1100 x 30000: 512 wide is 13964 tall and fits; 1024 wide does not.
+    expect(labels(MediaSrcset.for(route, picture({ width: 1100, height: 30_000 })))).toEqual(["512w", "1100w"]);
+    // Rounded as the encoder rounds: 513 x 16415 makes a 512 x 16383 copy;
+    // 513 x 16416 would be 16384 tall, and the encoder refuses it.
+    expect(labels(MediaSrcset.for(route, picture({ width: 513, height: 16_415 })))).toEqual(["512w", "513w"]);
+    expect(labels(MediaSrcset.for(route, picture({ width: 513, height: 16_416 })))).toEqual(["513w"]);
+  });
+
+  test("a hash that is not plain ASCII is cut by character, never inside one", () => {
+    const srcset = MediaSrcset.for(route, picture({ hash: "abcdefg\u{1F600}xyz" }));
+    expect(srcset).toContain(`&v=${encodeURIComponent("abcdefg\u{1F600}")} `);
   });
 
   test("absent wherever a label could be wrong", () => {

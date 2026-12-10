@@ -1131,17 +1131,32 @@ cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
   `/data` volume and the packages' `/var/lib/silo` already persist it.
   Instances behind a load balancer each keep their own; the CDN that would sit
   in front of them is what shares the work.
-- **Bounded.** An hourly sweep (`MediaImageCacheSweepTimer`, the shape of
+- **Bounded on every write.** The route is public, so the 1 GiB ceiling is
+  held when a copy is written, not only by the sweep: `FsMediaImageCache`
+  keeps a running total (counted from disk before the first write after a
+  start, reset by every sweep, which adds what landed while it walked) and
+  reserves a write's bytes before the write starts, so writes that race
+  cannot pass the ceiling together. A write that would pass it is declined:
+  the answer is still sent, only not kept. A rename over an existing copy
+  stops counting the old one. An empty `.original` marker counts as 4 KiB, so
+  markers are bounded too. A file the sweep could not remove still counts. Before this, a crawler asking for
+  every asset at all eight variants could fill the data disk within the hour.
+- **Swept.** An hourly sweep (`MediaImageCacheSweepTimer`, the shape of
   `TrashSweepTimer`) removes directories whose asset is no longer active and
   files whose hash is not the asset's current one, then, while the directory
-  is over 1 GiB, the oldest files by modification time until it is under
-  90% of that. Writes are a temp file renamed over the name, as
+  is over 1 GiB, or at it with a write declined since the last sweep, the
+  oldest files by modification time until it is under 90% of that. Writes are a temp file renamed over the name, as
   `FsBlobStorage.put` does (D67), so two processes sharing the directory never
   see half a file.
 - **Behind an interface** (`MediaImageCache`), with the directory as its one
   implementation, so a shared cache can replace it later without touching the
   route. A `SiloService` built without a cache directory — a test, an embedder
-  — resizes on every request and caches nothing.
+  — resizes on every request and caches nothing. **A failed cache lookup is a
+  miss, never an error answer:** a name the cache refuses (a hash `reconcile`
+  adopted from a pre-D23 blob key can hold `-`) or a lookup that throws
+  resizes as if nothing were cached, and a failed write is ignored. A copy
+  deleted between the lookup and the first read of its body can still end
+  that one response early.
 
 **Bounded work.** Resizing reads the whole upload into memory, which D80 took
 pains never to do for an ordinary download, so the bounds have to come from
@@ -1150,12 +1165,15 @@ somewhere else.
 - The 64 MiB and 50-megapixel ceilings above, checked from the catalog's
   `size` before anything is read and from the decoder's header before pixels
   are allocated (`maxPixels`). A 50-megapixel RGBA frame is 200 MB.
-- At most `max(2, cores / 2)` resizes at once, server-wide, and at most 64
-  waiting. Past that the request is shed with `503 busy` and `Retry-After: 1`,
+- At most 2 resizes at once, server-wide (`MediaImageGate.MaxRunning`), and
+  at most 64 waiting. The limit follows memory, not cores: one resize can hold
+  a 64 MiB upload and a 200 MB frame, and `cores / 2` would let a 16-core
+  server hold more than 2 GB. Past that the request is shed with `503 busy` and `Retry-After: 1`,
   the way D81 sheds storage reads, rather than queued behind a flood. A page
   of cold images queues; a crawler walking every asset at every width is shed.
 - Two requests for the same missing copy make it once: the second waits on the
-  first's work rather than starting its own.
+  first's work rather than starting its own, and both send the same `Blob`, so
+  a burst for a new picture holds its bytes once.
 
 **What the answer carries.**
 
@@ -1188,7 +1206,7 @@ is known. For a 1536 × 1024 upload:
 ```json
 "width": 1536,
 "height": 1024,
-"srcset": "/media/01J8…?w=512 512w, /media/01J8…?w=1024 1024w, /media/01J8…?w=2048 1536w"
+"srcset": "/media/01J8…?w=512&v=9f2c41d0 512w, /media/01J8…?w=1024&v=9f2c41d0 1024w, /media/01J8…?w=2048&v=9f2c41d0 1536w"
 ```
 
 - **Every label is the width of the picture its URL answers.** A `w`
@@ -1203,6 +1221,18 @@ is known. For a 1536 × 1024 upload:
   than 4096 ends at `?w=4096 4096w`; one narrower than 512 is a single
   candidate. This is the shape framer.com's own pages carry (`512w, 1024w,
   1500w` for a 1500 px original), checked on 2026-12-09.
+- **Each URL carries `&v=<the first 8 characters of the hash>`** (by code
+  point, so a non-ASCII hash is never cut inside a character). The server
+  ignores it. A replace (D67) keeps the asset's id but can change its width,
+  and without `v` a browser or CDN could reuse a `?w=512` it cached up to an
+  hour earlier, the old picture, under the new picture's labels. With `v`, a
+  replace is new URLs. An asset with no hash gets no `v`.
+- **No candidate WebP cannot hold.** WebP is at most 16383 px on a side. A
+  narrower candidate whose copy would be taller than that, rounded as the
+  encoder rounds, cannot be made, and
+  its URL would answer the upload, wider than its label, so it is left out
+  (a 600 × 20000 upload is one candidate, `600w`). The top candidate is never
+  at risk: whatever it answers is the width it is labelled.
 - **Always silo's route, never the bucket's.** It is rooted at `base_url`
   when one is set, and otherwise relative, as the media API's own `url` is
   where silo serves the bytes: the media API never guesses a host (D46). A

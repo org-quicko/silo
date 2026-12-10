@@ -12,7 +12,9 @@ import { MediaImageDefaults } from "./media-image-defaults";
  * narrower than the upload, then one candidate at the upload's own width:
  * the next offered width up, which is never enlarged past the upload, labelled
  * with the upload's width. A 1536 px upload is
- * `?w=512 512w, ?w=1024 1024w, ?w=2048 1536w`.
+ * `?w=512&v=<hash8> 512w, ?w=1024&v=<hash8> 1024w, ?w=2048&v=<hash8> 1536w`.
+ * `v` is the first 8 characters of the upload's hash: the server ignores it,
+ * and a replace changes it.
  */
 export class MediaSrcset {
   /** `route` is silo's own `/media/<id>` for the asset, never a bucket's.
@@ -25,12 +27,28 @@ export class MediaSrcset {
     if (asset.size > MediaImageDefaults.MaxSourceBytes) return undefined;
     if (width * asset.height > MediaImageDefaults.MaxSourcePixels) return undefined;
 
+    // Part of every URL, so a replace (D67) is new URLs and no browser or CDN
+    // reuses an old copy, fresh for an hour, under the new picture's labels.
+    // By code point, so a hash `reconcile` adopted from a blob key is never cut
+    // inside a character, which `encodeURIComponent` would throw on.
+    const short = Array.from(asset.hash).slice(0, 8).join("");
+    const version = short ? `&v=${encodeURIComponent(short)}` : "";
+
+    // A narrower copy taller than WebP allows cannot be made; its URL would
+    // answer the upload, wider than its label, so it is left out. The top
+    // candidate is safe: whatever it answers is the width it is labelled.
+    const height = asset.height;
+    // Rounded as the encoder rounds: 513 x 16415 at 512 wide is 16383 tall.
+    const fits = (step: number) => Math.round((height * step) / width) <= MediaImageDefaults.MaxWebpSide;
+
     // The widest any answer is: the upload, or 4096 past it.
     const offered = MediaImageDefaults.Widths;
     const widest = Math.min(width, offered[offered.length - 1]);
-    const candidates = offered.filter((step) => step < widest).map((step) => `${route}?w=${step} ${step}w`);
+    const candidates = offered
+      .filter((step) => step < widest && fits(step))
+      .map((step) => `${route}?w=${step}${version} ${step}w`);
     const top = offered.find((step) => step >= widest);
-    candidates.push(`${route}?w=${top} ${widest}w`);
+    candidates.push(`${route}?w=${top}${version} ${widest}w`);
     return candidates.join(", ");
   }
 }

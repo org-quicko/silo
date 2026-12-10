@@ -22,6 +22,10 @@ export class MediaImageDefaults {
    *  dimensions costs nothing. */
   static readonly MaxSourcePixels = 50_000_000;
 
+  /** The tallest or widest picture WebP can hold. A copy whose height would
+   *  pass it cannot be made, so the `srcset` never offers one. */
+  static readonly MaxWebpSide = 16383;
+
   /** Part of every cached copy's name and `ETag`. Raised when the encoder's
    *  output changes, so no copy made the old way is served again. */
   static readonly EncoderVersion = 1;

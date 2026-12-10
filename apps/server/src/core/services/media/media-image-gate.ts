@@ -1,11 +1,10 @@
-import os from "os";
 import { MediaImageBusyError } from "../../errors/media-image-busy-error";
 
 /**
  * How many resizes run at once, server-wide (D120, storage §6.7).
  *
  * A resize holds the whole upload in memory and keeps a core busy, so they
- * are rationed: at most `max(2, cores / 2)` run, at most 64 wait, and past
+ * are rationed: at most 2 run, at most 64 wait, and past
  * that a request is refused with `503` rather than queued behind a flood. A
  * page of new images waits its turn; a crawler asking for every asset at
  * every width is turned away.
@@ -15,13 +14,16 @@ import { MediaImageBusyError } from "../../errors/media-image-busy-error";
  */
 export class MediaImageGate {
   static readonly MaxWaiting = 64;
+  /** Each resize can hold a 64 MiB upload and up to 50 MP decoded (~200 MB),
+   *  so how many run at once follows memory, not cores. */
+  static readonly MaxRunning = 2;
 
   private readonly limit: number;
   private running = 0;
   private readonly waiting: (() => void)[] = [];
   private readonly inFlight = new Map<string, Promise<unknown>>();
 
-  constructor(limit = Math.max(2, Math.floor(os.availableParallelism() / 2))) {
+  constructor(limit = MediaImageGate.MaxRunning) {
     this.limit = limit;
   }
 

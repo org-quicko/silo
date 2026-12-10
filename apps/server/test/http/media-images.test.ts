@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 import type { Hono } from "hono";
+import { FsMediaImageCache } from "../../src/adapters/cache/fs-media-image-cache";
 import { SqliteStore } from "../../src/adapters/storage/sqlite/sqlite-store";
 import { MediaImageBusyError } from "../../src/core/errors/media-image-busy-error";
 import { MediaImageGate } from "../../src/core/services/media/media-image-gate";
@@ -59,8 +60,10 @@ describe("resized images on /media", () => {
   });
 
   test("every srcset candidate answers a picture exactly as wide as its label", async () => {
-    const srcset = (await service.media.get(id)).srcset;
-    expect(srcset).toBe(`/media/${id}?w=512 512w, /media/${id}?w=1024 1024w, /media/${id}?w=2048 1600w`);
+    const asset = await service.media.get(id);
+    const srcset = asset.srcset;
+    const v = `&v=${asset.hash.slice(0, 8)}`;
+    expect(srcset).toBe(`/media/${id}?w=512${v} 512w, /media/${id}?w=1024${v} 1024w, /media/${id}?w=2048${v} 1600w`);
     for (const candidate of srcset!.split(", ")) {
       const [url, label] = candidate.split(" ");
       const response = await app.request(url);
@@ -150,6 +153,34 @@ describe("resized images on /media", () => {
       expect(((await response.json()) as { error: { code: string } }).error.code).toBe("busy");
     } finally {
       busy.mockRestore();
+    }
+  });
+
+  test("a cache that refuses a name or fails a read is a miss, never a 500", async () => {
+    // `reconcile` adopts a pre-D23 blob key's prefix as the hash, which can
+    // hold characters the cache refuses as a file name.
+    const refused = spyOn(FsMediaImageCache.prototype, "read").mockRejectedValue(
+      new Error('invalid image cache name "x/y"')
+    );
+    try {
+      const response = await app.request(`/media/${id}?w=512`);
+      expect(response.status).toBe(200);
+      expect((await pictureOf(response)).width).toBe(512);
+    } finally {
+      refused.mockRestore();
+    }
+  });
+
+  test("a cache that throws before it returns a promise is a miss too", async () => {
+    const refused = spyOn(FsMediaImageCache.prototype, "read").mockImplementation(() => {
+      throw new Error("invalid image cache name");
+    });
+    try {
+      const response = await app.request(`/media/${id}?w=512`);
+      expect(response.status).toBe(200);
+      expect((await pictureOf(response)).width).toBe(512);
+    } finally {
+      refused.mockRestore();
     }
   });
 
