@@ -22,6 +22,7 @@ Usage:
   silo import [flags] <dir|tarball>      import schemas and entries
   silo media reconcile [flags]           repair the media catalog against stored blobs
   silo media rekey [--rewrite]           move pre-D88 blobs onto media/<id> keys
+  silo media measure                     record the width and height of pictures stored before D120
   silo search reindex [--check]          rebuild the search index (--check validates it too)
   silo add [flags] <name|path|url>       install a plugin and list it in silo.toml
   silo plugin list                       configured plugins and what they attach to

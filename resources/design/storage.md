@@ -1012,3 +1012,358 @@ pool keeps the test process alive after the last test; and Bun 1.4.2's
 when it awaited a refused `PgStore.open` after the conformance run, so the
 Postgres-only tests take a rejection with a plain `try`/`catch`
 (resources/context/code-design.md, Tests).
+
+### 6.7 Resized images for `srcset` (D120)
+
+A page that shows an upload through `<img srcset>` wants the same picture at a
+few widths, so a phone fetches a small file and a wide screen a large one.
+`/media/<id>` serves only the upload itself, which for a photo or an exported
+illustration is often several megabytes, so every visitor pays for the largest
+copy whatever their screen. Measured on four PNG uploads of 1.2–7.2 MB, a
+1024 px WebP copy at quality 90 was 43–71 KB.
+
+**`/media/<id>` takes two query parameters, and nothing else changes.**
+
+| Parameter | Values | Meaning |
+|---|---|---|
+| `w` | `512`, `1024`, `2048`, `4096` | A WebP copy this many pixels wide, height following the aspect ratio. Never wider than the upload: asking for more than it has gives the upload's own width. |
+| `lossless` | `true` | A lossless WebP copy instead of the default lossy one. Only the literal `true` opts in, as with `download` (D100) and `force` (D48). Needs `w`. |
+
+```html
+<img src="https://cms.example.com/media/01J8XQ4Z8K9M2P3R5T7V9X1B3D?w=1024"
+     srcset="https://cms.example.com/media/01J8XQ4Z8K9M2P3R5T7V9X1B3D?w=512 512w,
+             https://cms.example.com/media/01J8XQ4Z8K9M2P3R5T7V9X1B3D?w=1024 1024w,
+             https://cms.example.com/media/01J8XQ4Z8K9M2P3R5T7V9X1B3D?w=2048 2048w,
+             https://cms.example.com/media/01J8XQ4Z8K9M2P3R5T7V9X1B3D?w=4096 4096w"
+     sizes="(max-width: 600px) 100vw, 50vw" alt="">
+```
+
+A request with neither parameter takes today's path unchanged: streamed,
+ranged, with the upload's own `ETag` (D80). That is the backward-compatibility
+promise, and the tests hold it: every existing `/media` test passes untouched.
+
+**What is refused, and what is quietly served whole.** A malformed request is
+the caller's mistake and is refused; an asset that cannot be resized is not,
+and gets its upload.
+
+- `400` for a `w` outside the four widths, `lossless=true` without `w`, and
+  `h`, `format` or `quality` in any form. The last three are refused rather
+  than ignored so that someone asking for `format=avif` learns it is not
+  offered instead of being sent a PNG, and so that each stays free to mean
+  something later without changing what an existing URL returns.
+- **The upload itself, as a plain `/media/<id>` would send it,** when the
+  asset is not a JPEG, PNG or WebP (an SVG is a document, a GIF may be
+  animated and only its first frame decodes, AVIF and HEIC do not decode on
+  Linux, a video or a PDF is not a picture); when it is larger than 64 MiB or
+  50 megapixels; when the decoder rejects it; when the runtime has no
+  `Bun.Image`; and when a copy at the upload's own width would not be
+  **smaller** than the upload. The last is measured, not hypothetical: a
+  177 KB WebP photo, 1750 px wide, re-encoded at full width came out at
+  223 KB. A copy that is narrower than the upload is always served, even in
+  the rare case it is not smaller: answering the full upload there would
+  break the `srcset` label that promised the narrower width. Falling back rather than
+  refusing is what lets a template put `?w=` on every media field without
+  knowing which ones are pictures.
+
+**Only four widths, one lossy quality, one format.** Each is a bound on how
+many copies one asset can have — at most eight — and therefore on the disk a
+cache can be asked to fill and the CPU a crawler can be asked to spend.
+
+- *Widths* follow the sizes Framer offers its users (512, 1024, 2048, and the
+  upload "up to 4096"), which match the breakpoints `srcset` is written for.
+  A free width would let `?w=1`, `?w=2`, … mint a new copy per request.
+- *Width only.* A `srcset` candidate is described by its width (`1024w`), and
+  `Bun.Image` resizes to fit inside a box or stretches to fill it; it does not
+  crop. A height would need cropping written here and a rule for what it
+  means beside a width, for a use nobody has yet named.
+- *Quality 90, or lossless.* Chosen by eye on a photograph of a person and on
+  flat illustrations, for libraries whose uploads are high-quality originals.
+  Measured at 1024 px: 90 cost about 40–70% more bytes than 80, and 95 about
+  twice 80, while 95 was also the setting most likely to come out larger than
+  an already-compressed upload. Lossless is Framer's "Auto (Lossless)": several
+  times larger, for pictures where every pixel matters. A free quality is up to
+  a hundred copies per width.
+- *WebP only.* Every current browser decodes it, it has a lossless mode, and
+  `Bun.Image` encodes it on every platform. AVIF encodes only on macOS and
+  Windows, so it would work on a laptop and fail on the Docker image. Choosing
+  the format from `Accept` would put `Vary: Accept` on the answer, which many
+  CDNs either ignore or treat as uncacheable, for a format no current browser
+  lacks.
+
+**Made on the first request, then kept.** Resizing costs 20–330 ms per copy on
+a laptop, too much to repeat for every visitor, so a copy is written to a
+cache on first use and later requests stream it from disk (D80's
+`FileByteStream`). Nothing is made at upload: most uploads are never shown at
+all four widths, an upload should not wait on four encodes, and an on-demand
+cache reaches the same steady state without a backfill for the existing
+library.
+
+**The cache is a directory of derived files, not part of the media library.**
+It lives at `<data dir>/cache/images/`, beside `<data dir>/transfer/`, one
+directory per asset:
+
+```
+cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
+  <sha256>.w1024.q90.v1.webp       a lossy 1024 px copy
+  <sha256>.w2048.lossless.v1.webp  a lossless 2048 px copy
+  <sha256>.w4096.q90.v1.original   empty: this size is served as the upload
+```
+
+- **Never stale.** A request is resolved against the catalog first, exactly as
+  today, so a deleted, trashed or force-deleted asset answers `404` whatever
+  the cache holds, and the file name carries the asset's `hash`, so a replace
+  (D67) is a different name and the old copy is simply never asked for again.
+  `v1` names the encoder settings: changing the quality or the encoder bumps
+  it and every old copy goes unread the same way. Correctness never depends on
+  the cache being cleaned.
+- **Not in the blob store**, which is the reason it is a directory at all.
+  `MediaReconciler` reports every blob no asset claims as an orphan, and adopts
+  any key with an underscore as a pre-D23 upload; `silo export` with
+  `media=all` lists the whole store into the archive; delete, trash purge,
+  replace and rekey would each need to learn to clean up after copies. Kept
+  apart, none of them changes and no archive carries derived bytes.
+- **The upload is still read through `BlobStorage`**, so this works the same
+  on fs, S3 or a provider plugin's store. A bucket instance keeps its copies
+  on the server's disk, which is what makes the cache the server's rather than
+  the library's.
+- **Disposable.** Deleting the directory is always safe, nothing migrates when
+  an instance moves, and a new server fills its own on demand. Docker's
+  `/data` volume and the packages' `/var/lib/silo` already persist it.
+  Instances behind a load balancer each keep their own; the CDN that would sit
+  in front of them is what shares the work.
+- **Bounded on every write.** The route is public, so the 1 GiB ceiling is
+  held when a copy is written, not only by the sweep: `FsMediaImageCache`
+  keeps an exact total: writes, the first count from disk and sweeps run one
+  at a time in one queue, so none of them sees another half done. A write that
+  arrives while a sweep waits or walks is skipped rather than queued, so a
+  finished resize never holds its slot behind the walk. **A write that does
+  not fit first removes the least recently used files**, down to 90% of the
+  ceiling, so a full cache keeps caching: had it declined instead, a crawler
+  that filled it once could make every later request resize again, which is
+  where the eight-copy bound on its CPU would be lost. A hit moves a file's
+  modified time to now, so "least recently used" means least recently asked
+  for, and a crawler's fresh copies do not outlive popular ones. A copy
+  larger than half the ceiling is served, not kept. Every file is charged in
+  whole 4 KiB blocks (an empty `.original` marker as one), and each asset
+  directory as one block, so many small files cannot pass the ceiling on
+  disk. A rename over an existing copy stops counting the old one; a stale
+  file or directory the sweep could not remove still counts, and a temp file
+  that could not be removed makes the next write count the disk again. A
+  count that cannot read a directory (anything but "not there") fails rather
+  than coming up short, and writes are then skipped, not recounted each time,
+  until a sweep reads the cache again. Anything in the root that is not a
+  directory, such as a `.DS_Store`, is passed over. Before this, a crawler asking for
+  every asset at all eight variants could fill the data disk within the hour.
+- **Swept.** An hourly sweep (`MediaImageCacheSweepTimer`, the shape of
+  `TrashSweepTimer`) removes directories whose asset is no longer active and
+  files whose hash is not the asset's current one, then, while the directory
+  is over 1 GiB, the least recently used files until it is under 90% of
+  that. Writes are a temp file renamed over the name, as
+  `FsBlobStorage.put` does (D67), so two processes sharing the directory never
+  see half a file.
+- **Named by a safe hash.** A copy's name starts with the asset's hash when
+  that is letters, digits, `-` and `_` (every sha256 is), else with the
+  hash's own sha256 (`MediaImageVariant.key`), so an asset whose hash
+  `reconcile` adopted from an odd pre-D23 blob key is cached like any other.
+- **Behind an interface** (`MediaImageCache`), with the directory as its one
+  implementation, so a shared cache can replace it later without touching the
+  route. A `SiloService` built without a cache directory — a test, an embedder
+  — resizes on every request and caches nothing. **A failed cache lookup is a
+  miss, never an error answer:** a name the cache refuses (a hash `reconcile`
+  adopted from a pre-D23 blob key can hold `-`) or a lookup that throws
+  resizes as if nothing were cached, and a write that throws or rejects is
+  ignored. A copy
+  deleted between the lookup and the first read of its body can still end
+  that one response early.
+
+**Bounded work.** Resizing reads the whole upload into memory, which D80 took
+pains never to do for an ordinary download, so the bounds have to come from
+somewhere else.
+
+- The 64 MiB and 50-megapixel ceilings above, checked from the catalog's
+  `size` before anything is read and from the decoder's header before pixels
+  are allocated (`maxPixels`). A 50-megapixel RGBA frame is 200 MB.
+- At most 2 resizes at once, server-wide (`MediaImageGate.MaxRunning`), and
+  at most 64 waiting. The limit follows memory, not cores: one resize can hold
+  a 64 MiB upload and a 200 MB frame, and `cores / 2` would let a 16-core
+  server hold more than 2 GB. Past that the request is shed with `503 busy` and `Retry-After: 1`,
+  the way D81 sheds storage reads, rather than queued behind a flood. A page
+  of cold images queues; a crawler walking every asset at every width is shed.
+- Two requests for the same missing copy make it once: the second waits on the
+  first's work rather than starting its own, and both send the same `Blob`, so
+  a burst for a new picture holds its bytes once.
+
+**What the answer carries.**
+
+- `Content-Type: image/webp`, and `Content-Length`, since the copy's size is
+  known.
+- `ETag: "<hash>.w<width>.<q90|lossless>.v1"`. It names the URL's answer, so it
+  is stable even where that answer is the upload itself, and an
+  `If-None-Match` is answered `304` from the catalog alone, before the cache is
+  opened or anything is resized.
+- `Cache-Control: public, max-age=3600`, as today: the asset can be replaced,
+  and a replace changes the `ETag`.
+- `nosniff`, `Content-Security-Policy: sandbox` and the `inline` disposition
+  every image gets (D83); `?download=true` still makes it an attachment
+  (D100), named `<stem>-<width>.webp`.
+- No ranges. A `Range` is ignored and the whole copy sent with a `200`, which
+  RFC 9110 permits; ranges exist for seeking video, and a copy is a picture.
+- CORS as `/media/*` already has it (D101).
+
+**The media API hands out the `srcset` ready-made.** Only silo can resize,
+and only silo's own route sees the query string. On an instance with a public
+bucket and no `[media] base_url`, an asset's `url` is the bucket's (D58), which
+ignores `?w=`, so a site that appended `?w=` to `url` would be sent the full
+upload at every width and nothing would say so. A site should not have to know
+which kind of instance it talks to, so every asset record the media API
+returns (`GET /api/media`, `GET /api/media/{id}`, an upload's answer, and the
+MCP `get_media`, `list_media` and `upload_media` tools, which answer what those
+routes answer) carries a `srcset` when the asset can be resized and its size
+is known. For a 1536 × 1024 upload:
+
+```json
+"width": 1536,
+"height": 1024,
+"srcset": "/media/01J8…?w=512&v=9f2c41d0 512w, /media/01J8…?w=1024&v=9f2c41d0 1024w, /media/01J8…?w=2048&v=9f2c41d0 1536w"
+```
+
+- **Every label is the width of the picture its URL answers.** A `w`
+  descriptor must be the candidate's intrinsic width: the browser divides it
+  by the slot it is filling to decide how dense the picture is, and where a
+  page has not fixed the image's size in CSS, it draws the picture at that
+  derived size. A candidate labelled `4096w` that answers 1536 pixels is drawn
+  at little more than a third of the size it should be. So the field lists the
+  offered widths **narrower than the upload**, then **one candidate at the
+  upload's own width**: the next offered width up (`?w=2048`), labelled with
+  what it answers (`1536w`), since a copy is never enlarged. An upload wider
+  than 4096 ends at `?w=4096 4096w`; one narrower than 512 is a single
+  candidate. This is the shape framer.com's own pages carry (`512w, 1024w,
+  1500w` for a 1500 px original), checked on 2026-12-09.
+- **Each URL carries `&v=<the first 8 characters of the hash>`** when those
+  are letters, digits, `-` or `_`, as a sha256 always is; a hash `reconcile`
+  adopted from an unusual blob key goes without. The server
+  ignores it. A replace (D67) keeps the asset's id but can change its width,
+  and without `v` a browser or CDN could reuse a `?w=512` it cached up to an
+  hour earlier, the old picture, under the new picture's labels. With `v`, a
+  replace is new URLs. An asset with no hash gets no `v`.
+- **No candidate WebP cannot hold.** WebP is at most 16383 px on a side. A
+  narrower candidate whose copy would be taller than that, rounded as the
+  encoder rounds, cannot be made, and
+  its URL would answer the upload, wider than its label, so it is left out
+  (a 600 × 20000 upload is one candidate, `600w`). The top candidate is never
+  at risk: whatever it answers is the width it is labelled.
+- **Always silo's route, never the bucket's.** It is rooted at `base_url`
+  when one is set, and otherwise relative, as the media API's own `url` is
+  where silo serves the bytes: the media API never guesses a host (D46). A
+  relative entry resolves against the address the site called silo on.
+- **Lossy only.** `lossless=true` stays a parameter a site adds itself.
+- **Absent when a label could be wrong:** for a type that cannot be resized,
+  for an upload past the byte or pixel ceiling (every candidate would answer
+  the full upload), and for an asset whose size is not recorded. Its presence
+  is the answer to "can this be resized", and a template writes `srcset` only
+  when it is there.
+- **Not on media fields in entries.** A media field resolves to one URL string
+  (D46), and every site reading entries expects that string; turning it into
+  an object is a breaking change. A site showing an entry's image reads the
+  asset's record, or builds the same string from silo's address, the id and
+  the recorded width.
+
+The field is derived, never stored, in `MediaCatalog.toView` beside `url`,
+from the same `MediaLinks` and the recorded width. A CDN in front of silo must
+include the query string in its cache key.
+
+**The catalog records an image's width and height.** `_media` gains two
+optional numbers, `width` and `height`, which the media API returns as they
+are. Besides making the `srcset` honest, they let a site write `width` and
+`height` on its `<img>`, so the browser reserves the picture's space before it
+arrives and the page does not shift; the headless CMSs a site is likely to
+compare silo with record the same two numbers.
+
+- **Measured from the bytes, upright.** `Bun.Image`'s `metadata()` reads the
+  header alone and applies the EXIF orientation first, so a phone photo
+  stored sideways is recorded as the portrait it is (checked: a 300 × 100 JPEG
+  carrying orientation 6 reports 100 × 300).
+- **Measured when the bytes arrive**: on upload, outside the write lock, and
+  on replace (D67), where the old pair is dropped and the new one measured
+  rather than spread forward from the old record. Only for JPEG, PNG and
+  WebP, and never past the byte ceiling. `silo media reconcile` does not
+  measure the pre-D23 blobs it adopts: it lists the store and reads no bytes,
+  and `measure` covers them. A failed
+  measurement leaves both absent and does not fail the write: the upload is
+  stored as it is today, without a `srcset`.
+- **Carried, not re-measured, by export, import and transfer**, which copy
+  the `_media` document whole. An archive made before this change carries no
+  size, so its assets arrive without one.
+- **Filled in for an existing library by `silo media measure`**, a one-off
+  beside `reconcile` and `rekey` and of the same shape: operator-invoked,
+  safe to run again, reporting how many it measured, skipped and could not
+  read. Unlike `rekey` it does not hold the write lock for the whole run,
+  which reads every picture (a download each, on a bucket): each asset is
+  measured unlocked and written under the lock only if its record still names
+  the bytes that were measured. A measured record's `updated_at` moves, as a
+  rekeyed one's does. Never from a `GET`: a public read that wrote
+  the catalog would take the write lock on a route that needs no key. Until
+  it runs, those assets have no `srcset`, never a wrong one.
+
+**Where the code goes.**
+
+| File | What it owns |
+|---|---|
+| `core/media/media-image-request.ts` | `MediaImageRequest.parse(query)`: the two parameters, the three refused names, the `400`s |
+| `core/media/media-image-defaults.ts` | The widths, quality 90, the size and pixel ceilings, the encoder version, the eligible types |
+| `core/media/media-image-encoder.ts` | The one class that calls `Bun.Image`, and maps its `ERR_IMAGE_*` codes to "serve the upload" |
+| `core/media/media-image-outcome.ts` | A WebP copy, or the reason the upload is served instead (`type`, `size`, `runtime`, `rejected`, `not-smaller`) |
+| `core/media/media-image-variant.ts`, `media-image-answer.ts` | A copy's name and `ETag`; what the route sends |
+| `core/ports/media-image-cache.ts` | The cache interface |
+| `adapters/cache/fs-media-image-cache.ts` | The directory, its temp-and-rename write, and its sweep |
+| `core/services/media/media-image-gate.ts` | The concurrency ceiling, the waiting queue and sharing one copy's work |
+| `core/services/media/media-image-delivery.ts` | Catalog, then cache, then encode or fall back; `MediaService.openImage` delegates to it |
+| `core/errors/media-image-busy-error.ts` | The `503`, mapped in `SiloServer`'s error handler beside `MediaArchiveBusyError` |
+| `http/routes/media-stream-routes.ts` | `GET /media/:idOrKey`, moved out of `media-routes.ts` (359 lines) as `MediaArchiveRoutes` was, branching on whether the request names a width |
+| `cli/runtime/media-image-cache-sweep-timer.ts` | The hourly sweep, started by `serve` |
+| `core/media/media-srcset.ts` | `MediaSrcset.for(route, asset)`: the candidates narrower than the upload and one at its width, or nothing when a label could be wrong |
+| `core/media/media-image-measure.ts` | `MediaImageMeasure.of(bytes, contentType)`: the upright width and height from `Bun.Image`'s `metadata()`, or nothing |
+| `core/media/media-asset.ts` | Gains the optional `width` and `height`; `MediaCatalog.toAsset` reads them, numbers only |
+| `core/services/media/media-asset-service.ts` | Upload and replace measure the bytes; replace drops the old pair before measuring |
+| `core/services/media/media-measurer.ts`, `core/media/media-measure-result.ts` | `silo media measure`: the one-off fill for assets without a size, on `MediaRekeyer`'s shape |
+| `cli/commands/media-command.ts` | The `measure` subcommand beside `reconcile` and `rekey` |
+| `core/media/media-links.ts` | Gains `routeFor(id)`: silo's own route for an asset, `base_url` or relative, never the bucket |
+| `core/media/media-catalog.ts`, `media-asset-view.ts` | `toView` fills the optional `srcset` field beside `url` |
+| `mcp/tools/media-tools.ts` | `list_media`'s description names `width`, `height` and `srcset` among the fields it answers |
+
+**Not in this change.** Admin thumbnails asking for `?w=512` instead of the
+upload; a `srcset` helper in the TypeScript client; settings for the cache
+ceiling or the quality (both fixed constants until someone needs another
+value); a `srcset` beside media fields in entries, which would need an
+opt-in on every entry read to stay backward compatible. Each is additive.
+
+**The runtime.** `Bun.Image` first ships in Bun 1.3.14, and the docs say 1.3
+or later. CI, the release builds and the Dockerfile already run 1.4.5, so the
+stated minimum becomes 1.4.5 in `README.md`, `apps/admin/README.md`,
+`docs/guides/deployment.mdx` and `docs/quickstart.mdx`. A runtime without
+`Bun.Image` serves uploads unresized rather than failing.
+
+**Tests.** `test/http/media-images.test.ts`, on the `media-delivery.test.ts`
+pattern (a real service over a temp SQLite store and media directory): the
+width of each answer read back with `Bun.Image`'s `metadata()`; never
+enlarged; lossless differs from lossy; every `400`; each fall-back case
+answers the upload's bytes and type; a second request reads the cache and does
+not encode; a replace makes a new copy; a deleted asset is `404` with its copy
+still on disk; `304` on the variant `ETag`; a `Range` ignored; `download=true`;
+`503` once the gate is full (with a gate of one); and every request without
+the parameters byte-for-byte as before. `test/core/media-image-request.test.ts`
+for the parser, `test/core/media-image-encoder.test.ts` for each width and
+each fall-back over pictures made in memory (`test/core/support/test-pictures.ts`,
+so no binary fixture is checked in), `test/adapters/fs-media-image-cache.test.ts` for the
+directory and its sweep. `test/core/media-image-gate.test.ts` for the ceiling, the queue, the `503` and a
+shared resize. `test/core/media-srcset.test.ts` for the field:
+only widths narrower than the upload, then one at its width (under 512, at
+exactly 512, between two widths, past 4096); absent for another type, past
+the ceilings, or with no recorded size; rooted at `base_url` when set;
+relative, not the bucket's root, on a bucket-backed instance. In
+`test/http/media-images.test.ts`, each listed URL answers a picture exactly
+as wide as its label. `test/core/media-image-measure.test.ts` for the
+measurement, a sideways phone photo included; `test/core/media-measure.test.ts`
+for the recorded pair on upload, replace (a different size records the new
+one; unmeasurable bytes drop the old one) and rename, and for the one-off,
+running it twice included.

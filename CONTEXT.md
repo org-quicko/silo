@@ -12,11 +12,11 @@ A minimal, self-hostable headless CMS. You define collections with JSON Schema
 and get generated admin forms and a CRUD API. You can move all the data
 anywhere with export/import. What sets it apart is **portability**: standard
 schemas, pluggable storage, and one command to clone an instance. The vision
-and every decision (D1–D119) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
+and every decision (D1–D120) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## Where things stand
 
-*Last updated: 2026-12-04. Version 1.8.0 (root `package.json`, D28).*
+*Last updated: 2026-12-10. Version 1.9.0 (root `package.json`, D28).*
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
@@ -67,7 +67,14 @@ one); `docs/` is the public Mintlify site.
   itself (one file) or as streamed ZIP parts of up to 2 GiB behind a ticket,
   at most 5000 files and 5 GB, three parts at once, all three settable in
   `[media]`; `GET /api/media/stats` totals the library for the admin's
-  stats modal (D106).
+  stats modal (D106). A JPEG, PNG or WebP record carries its upright `width`
+  and `height`, measured on upload and replace; `silo media measure` fills
+  in older ones. `?w=512|1024|2048|4096` answers a WebP copy that wide (or
+  `lossless=true`), made with `Bun.Image` on first request and kept in
+  `<data>/cache/images/`, outside the blob store and held under 1 GiB on
+  every write; at most 2 resizes run at once. Each record carries a
+  ready-made `srcset` on silo's own route, every URL versioned `&v=<hash8>`
+  (D120).
 - **Trash.** Deleting a project, environment, collection, entry, media asset
   or folder moves it to the trash instead of destroying it (D113). `_trash`
   holds one receipt per thing deleted on purpose and `_trash_items` the
@@ -179,7 +186,10 @@ one); `docs/` is the public Mintlify site.
   are in [milestones.md](resources/design/milestones.md) §12.
   [IDEAS.md](IDEAS.md) holds loose ideas.
 
-**Most recent changes:** the 1.8.0 release note is
+**Most recent changes:** the 1.9.0 release note is
+[resources/release-notes/1.9.0.md](resources/release-notes/1.9.0.md), for
+resized images on `/media/{id}?w=`, the media API's `srcset` and
+`silo media measure` (D120). Before that, the 1.8.0 release note is
 [resources/release-notes/1.8.0.md](resources/release-notes/1.8.0.md), and
 the configuration guide's `[webhooks]` block now shows the defaults the
 server applies. Before that, an MCP client can upload media (D119):

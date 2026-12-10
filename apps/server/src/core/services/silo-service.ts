@@ -1,4 +1,5 @@
 import { FsBlobStorage } from "../../adapters/blob/fs-blob-storage";
+import { FsMediaImageCache } from "../../adapters/cache/fs-media-image-cache";
 import type { MediaConfig } from "../../config/media-config";
 import type { TransferConfig } from "../../config/transfer-config";
 import type { TrashConfig } from "../../config/trash-config";
@@ -43,6 +44,9 @@ export interface SiloServiceOptions extends SchemaValidatorOptions {
   /** Where a transfer unpacks an archive. Defaults to the platform temp
    *  directory, which on a hardened unit is often RAM (§7.2). */
   stagingDir?: string;
+  /** Where resized copies of images are kept (D120). Absent, nothing is
+   *  cached and every `?w=` request resizes again. */
+  imageCacheDir?: string;
   /** How large a streamed archive may be and how much it may expand to
    *  (D85). Absent leaves a streamed import unbounded. */
   transfer?: TransferConfig;
@@ -117,6 +121,7 @@ export class SiloService {
     );
 
     if (options.stagingDir) this.context.useStagingDirectory(options.stagingDir);
+    if (options.imageCacheDir) this.context.useImageCache(new FsMediaImageCache(options.imageCacheDir));
     if (options.transfer) this.context.useImportLimits(ImportLimits.of(options.transfer));
 
     this.store = store;

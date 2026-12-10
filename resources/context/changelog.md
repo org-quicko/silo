@@ -4,6 +4,77 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **D120 review fixes (2026-12-10).** From the PR 66 review.
+  `FsMediaImageCache` holds its 1 GiB ceiling on every write (a running total,
+  counted from disk at the first write and reset by each sweep; a full cache
+  declines the write and the answer is still sent; an `.original` marker
+  counts 4 KiB), because the route is public and the hourly sweep alone let a
+  crawler fill the data disk. `MediaImageDelivery` treats a cache read that
+  throws as a miss, so an asset whose hash `reconcile` adopted from a blob key
+  (which can hold `-`) no longer answers `500` on every `?w=`, and shares one
+  `Blob` among requests that joined the same resize. `MediaImageGate` runs at
+  most 2 resizes (`MaxRunning`), not `max(2, cores/2)`: one resize can hold
+  ~270 MB. `MediaSrcset` adds `&v=<hash8>` to every candidate so a replace is
+  new URLs, and leaves out a narrower candidate taller than WebP's 16383 px
+  (`MediaImageDefaults.MaxWebpSide`, rounded as the encoder rounds), whose
+  URL would answer the wider upload. Two Codex reviews of these fixes shaped
+  the cache's count: writes, the first count and sweeps run one at a time in
+  one queue so the total is exact; files are charged in whole 4 KiB blocks; a
+  rename over a copy stops counting the old one; a temp or stale file that
+  would not go still counts; a count fails on anything but ENOENT rather than
+  coming up short; and the sweep makes room for the largest write declined
+  since the last one. Writes that arrive during a sweep are skipped rather
+  than queued behind it; a failed temp cleanup or a sweep that fails part way
+  makes the next write recount; stray files in the root are ignored. A blind
+  review then found that a full cache declined every write until the hourly
+  sweep, so a crawler could fill it once and make every later request resize
+  again. Now a write that does not fit removes the least recently used files
+  down to 90% (a hit refreshes a file's modified time), a copy over half the
+  ceiling is not kept, each asset directory counts one block, a failed count
+  skips writes until a sweep instead of recounting on each, and
+  `MediaImageVariant.key` names a copy by the hash's sha256 when the hash is
+  not file-name safe, so reconciled assets are cached too. `v` is
+  left out for a hash whose prefix would need
+  encoding, and a cache lookup or write that throws synchronously is ignored.
+
+- **1.9.0 has a release note (2026-12-10).**
+  `resources/release-notes/1.9.0.md` covers resized images on
+  `/media/{id}?w=` and the media API's `width`, `height` and `srcset` (D120),
+  and `silo media measure`, with upgrade notes: run `measure` once, leave
+  about 1 GiB beside the data directory, keep it on a persistent volume in
+  Docker, and Bun 1.4.5 or later from source. `bun run set-version 1.9.0`
+  moved the root, `apps/admin`, `apps/server`, `packages/create-silo-plugin`,
+  `packages/shared` and `openapi.json`'s `info.version` to 1.9.0 on the
+  feature branch rather than in a separate release commit.
+
+- **Resized images for `srcset` (D120, 2026-12-09).** `/media/{id}?w=`
+  answers a WebP copy 512, 1024, 2048 or 4096 px wide, never enlarged, at
+  quality 90 or `lossless=true`; `h`, `format`, `quality` and any other
+  width are a `400`. `MediaImageRequest` parses, `MediaImageEncoder` is the
+  one class calling `Bun.Image` (no dependency added), `MediaImageDelivery`
+  asks the catalog, then `FsMediaImageCache` (`<data>/cache/images/<id>/<hash>.w<width>.<q90|lossless>.v1.webp`,
+  outside `BlobStorage`, swept hourly by `MediaImageCacheSweepTimer` under
+  1 GiB), then resizes inside `MediaImageGate` (`max(2, cores/2)` at once,
+  64 waiting, else `MediaImageBusyError` → `503`, duplicate requests share
+  one resize). A type that is not resized, an upload past 64 MiB or 50 MP, a
+  decode failure, or a full-width copy no smaller than the upload is answered
+  with the upload under the copy's `ETag`. `GET /media/:idOrKey` moved to
+  `http/routes/media-stream-routes.ts` unchanged for requests without `w`.
+  `MediaSrcset` gives each media API record a `srcset` whose every label is
+  the width its URL answers, on `MediaLinks.routeFor` (`base_url` or
+  relative, never the bucket). The stated Bun minimum is 1.4.5.
+
+- **Picture sizes in the media catalog (D120, 2026-12-09).**
+  `_media` records an upload's upright `width` and `height` for JPEG, PNG and
+  WebP (`MediaImageMeasure`, `Bun.Image`'s `metadata()`, EXIF orientation
+  applied), measured outside the write lock on upload and re-measured on
+  replace, where the old pair is dropped rather than spread forward. Both or
+  neither: `MediaCatalog.toAsset` keeps a pair only when both are positive
+  integers. The media API and `openapi.json`'s `MediaAsset` return them.
+  `silo media measure` (`MediaMeasurer`) fills in assets stored earlier,
+  measuring each unlocked and writing only if the record still names the bytes
+  measured. They are what D120's `srcset` labels are written from.
+
 - **1.8.0 has a release note (2026-12-04).**
   `resources/release-notes/1.8.0.md` covers durable outbound webhooks (D116),
   media write claims per folder (D117), the server log in the admin (D118) and
