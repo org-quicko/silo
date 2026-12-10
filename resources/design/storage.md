@@ -1133,19 +1133,22 @@ cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
   in front of them is what shares the work.
 - **Bounded on every write.** The route is public, so the 1 GiB ceiling is
   held when a copy is written, not only by the sweep: `FsMediaImageCache`
-  keeps a running total (counted from disk before the first write after a
-  start, reset by every sweep, which adds what landed while it walked) and
-  reserves a write's bytes before the write starts, so writes that race
-  cannot pass the ceiling together. A write that would pass it is declined:
-  the answer is still sent, only not kept. A rename over an existing copy
-  stops counting the old one. An empty `.original` marker counts as 4 KiB, so
-  markers are bounded too. A file the sweep could not remove still counts. Before this, a crawler asking for
+  keeps an exact total: writes, the first count from disk and sweeps run one
+  at a time in one queue, so none of them sees another half done. A write
+  that would pass the ceiling is declined: the answer is still sent, only not
+  kept. Every file is charged in whole 4 KiB blocks (an empty `.original`
+  marker as one), so many small files cannot pass the ceiling on disk. A
+  rename over an existing copy stops counting the old one; a temp file or a
+  stale file that could not be removed still counts. A count that cannot read
+  a directory (anything but "not there") fails rather than coming up short,
+  and admits nothing until it succeeds. Before this, a crawler asking for
   every asset at all eight variants could fill the data disk within the hour.
 - **Swept.** An hourly sweep (`MediaImageCacheSweepTimer`, the shape of
   `TrashSweepTimer`) removes directories whose asset is no longer active and
   files whose hash is not the asset's current one, then, while the directory
-  is over 1 GiB, or at it with a write declined since the last sweep, the
-  oldest files by modification time until it is under 90% of that. Writes are a temp file renamed over the name, as
+  is over 1 GiB, or has no room for the largest write declined since the last
+  sweep, the oldest files by modification time until it is under 90% of that
+  and that write would fit. Writes are a temp file renamed over the name, as
   `FsBlobStorage.put` does (D67), so two processes sharing the directory never
   see half a file.
 - **Behind an interface** (`MediaImageCache`), with the directory as its one
@@ -1154,7 +1157,8 @@ cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
   — resizes on every request and caches nothing. **A failed cache lookup is a
   miss, never an error answer:** a name the cache refuses (a hash `reconcile`
   adopted from a pre-D23 blob key can hold `-`) or a lookup that throws
-  resizes as if nothing were cached, and a failed write is ignored. A copy
+  resizes as if nothing were cached, and a write that throws or rejects is
+  ignored. A copy
   deleted between the lookup and the first read of its body can still end
   that one response early.
 
@@ -1221,8 +1225,9 @@ is known. For a 1536 × 1024 upload:
   than 4096 ends at `?w=4096 4096w`; one narrower than 512 is a single
   candidate. This is the shape framer.com's own pages carry (`512w, 1024w,
   1500w` for a 1500 px original), checked on 2026-12-09.
-- **Each URL carries `&v=<the first 8 characters of the hash>`** (by code
-  point, so a non-ASCII hash is never cut inside a character). The server
+- **Each URL carries `&v=<the first 8 characters of the hash>`** when those
+  are letters, digits, `-` or `_`, as a sha256 always is; a hash `reconcile`
+  adopted from an unusual blob key goes without. The server
   ignores it. A replace (D67) keeps the asset's id but can change its width,
   and without `v` a browser or CDN could reuse a `?w=512` it cached up to an
   hour earlier, the old picture, under the new picture's labels. With `v`, a

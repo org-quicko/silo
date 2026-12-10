@@ -29,10 +29,10 @@ export class MediaSrcset {
 
     // Part of every URL, so a replace (D67) is new URLs and no browser or CDN
     // reuses an old copy, fresh for an hour, under the new picture's labels.
-    // By code point, so a hash `reconcile` adopted from a blob key is never cut
-    // inside a character, which `encodeURIComponent` would throw on.
-    const short = Array.from(asset.hash).slice(0, 8).join("");
-    const version = short ? `&v=${encodeURIComponent(short)}` : "";
+    // Only a prefix that needs no encoding: a sha256 always is one, and a
+    // hash `reconcile` adopted from a blob key that is not goes without `v`.
+    const short = asset.hash.slice(0, 8);
+    const version = /^[A-Za-z0-9_-]+$/.test(short) ? `&v=${short}` : "";
 
     // A narrower copy taller than WebP allows cannot be made; its URL would
     // answer the upload, wider than its label, so it is left out. The top

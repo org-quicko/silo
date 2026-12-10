@@ -17,12 +17,14 @@
   ~270 MB. `MediaSrcset` adds `&v=<hash8>` to every candidate so a replace is
   new URLs, and leaves out a narrower candidate taller than WebP's 16383 px
   (`MediaImageDefaults.MaxWebpSide`, rounded as the encoder rounds), whose
-  URL would answer the wider upload. A Codex review of these fixes tightened
-  the cache's count: space is reserved before a write, a rename over a copy
-  stops counting the old one, a sweep adds what landed while it walked and
-  keeps counting files it could not remove, and a write declined since the
-  last sweep makes that sweep trim to 90% even at the ceiling. `v` is cut by
-  code point, and a cache lookup that throws synchronously is a miss too.
+  URL would answer the wider upload. Two Codex reviews of these fixes shaped
+  the cache's count: writes, the first count and sweeps run one at a time in
+  one queue so the total is exact; files are charged in whole 4 KiB blocks; a
+  rename over a copy stops counting the old one; a temp or stale file that
+  would not go still counts; a count fails on anything but ENOENT rather than
+  coming up short; and the sweep makes room for the largest write declined
+  since the last one. `v` is left out for a hash whose prefix would need
+  encoding, and a cache lookup or write that throws synchronously is ignored.
 
 - **1.9.0 has a release note (2026-12-10).**
   `resources/release-notes/1.9.0.md` covers resized images on

@@ -102,7 +102,11 @@ export class MediaImageDelivery {
     if (cache && (outcome.kind === "copy" || MediaImageDelivery.Remembered.includes(outcome.reason))) {
       // The cache saves work and nothing more, so a write it refuses (a full
       // disk, a copy another request is reading on Windows) still answers.
-      await cache.write(id, variant, outcome.kind === "copy" ? outcome.bytes : null).catch(() => {});
+      try {
+        await cache.write(id, variant, outcome.kind === "copy" ? outcome.bytes : null);
+      } catch {
+        // Ignored, whether it rejected or threw before returning a promise.
+      }
     }
     return outcome.kind === "copy" ? { kind: "copy", body: new Blob([outcome.bytes]) } : { kind: "upload" };
   }

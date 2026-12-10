@@ -80,9 +80,12 @@ describe("MediaSrcset", () => {
     expect(labels(MediaSrcset.for(route, picture({ width: 513, height: 16_416 })))).toEqual(["513w"]);
   });
 
-  test("a hash that is not plain ASCII is cut by character, never inside one", () => {
-    const srcset = MediaSrcset.for(route, picture({ hash: "abcdefg\u{1F600}xyz" }));
-    expect(srcset).toContain(`&v=${encodeURIComponent("abcdefg\u{1F600}")} `);
+  test("a hash whose prefix would need encoding gets no v, and never throws", () => {
+    for (const hash of ["abcdefg\u{1F600}xyz", "abc\uD800defgh", "ab%2Fcdefgh"]) {
+      expect(MediaSrcset.for(route, picture({ hash }))).toBe(
+        `${route}?w=512 512w, ${route}?w=1024 1024w, ${route}?w=2048 1536w`
+      );
+    }
   });
 
   test("absent wherever a label could be wrong", () => {
