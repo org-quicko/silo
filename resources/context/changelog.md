@@ -4,6 +4,14 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **1.9.0 has a release note (2026-12-10).**
+  `resources/release-notes/1.9.0.md` covers resized images on
+  `/media/{id}?w=` and the media API's `width`, `height` and `srcset` (D120),
+  and `silo media measure`, with upgrade notes: run `measure` once, leave
+  about 1 GiB beside the data directory, keep it on a persistent volume in
+  Docker, and Bun 1.4.5 or later from source. Package versions are bumped in
+  the release commit, as for 1.8.0.
+
 - **Resized images for `srcset` (D120, 2026-12-09).** `/media/{id}?w=`
   answers a WebP copy 512, 1024, 2048 or 4096 px wide, never enlarged, at
   quality 90 or `lossless=true`; `h`, `format`, `quality` and any other

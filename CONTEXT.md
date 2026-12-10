@@ -184,7 +184,10 @@ one); `docs/` is the public Mintlify site.
   are in [milestones.md](resources/design/milestones.md) §12.
   [IDEAS.md](IDEAS.md) holds loose ideas.
 
-**Most recent changes:** the 1.8.0 release note is
+**Most recent changes:** the 1.9.0 release note is
+[resources/release-notes/1.9.0.md](resources/release-notes/1.9.0.md), for
+resized images on `/media/{id}?w=`, the media API's `srcset` and
+`silo media measure` (D120). Before that, the 1.8.0 release note is
 [resources/release-notes/1.8.0.md](resources/release-notes/1.8.0.md), and
 the configuration guide's `[webhooks]` block now shows the defaults the
 server applies. Before that, an MCP client can upload media (D119):
