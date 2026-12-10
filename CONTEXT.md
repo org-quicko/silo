@@ -16,7 +16,7 @@ and every decision (D1–D120) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION
 
 ## Where things stand
 
-*Last updated: 2026-12-04. Version 1.8.0 (root `package.json`, D28).*
+*Last updated: 2026-12-10. Version 1.9.0 (root `package.json`, D28).*
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
