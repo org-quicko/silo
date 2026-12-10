@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { MediaImageDefaults } from "./media-image-defaults";
 import type { MediaImageSpec } from "./media-image-request";
 
@@ -13,14 +14,24 @@ import type { MediaImageSpec } from "./media-image-request";
 export class MediaImageVariant {
   static of(hash: string, spec: MediaImageSpec): string {
     const quality = spec.lossless ? "lossless" : `q${MediaImageDefaults.Quality}`;
-    return `${hash}.w${spec.width}.${quality}.v${MediaImageDefaults.EncoderVersion}`;
+    return `${MediaImageVariant.key(hash)}.w${spec.width}.${quality}.v${MediaImageDefaults.EncoderVersion}`;
+  }
+
+  /**
+   * The hash as it goes into a name: as it is when it is letters, digits,
+   * `-` and `_`, as every sha256 is, else its own sha256. A hash `reconcile`
+   * adopted from a pre-D23 blob key can hold anything, and a name the cache
+   * refused would mean that asset is resized on every request.
+   */
+  static key(hash: string): string {
+    return /^[A-Za-z0-9_-]{1,128}$/.test(hash) ? hash : crypto.createHash("sha256").update(hash).digest("hex");
   }
 
   static etag(hash: string, spec: MediaImageSpec): string {
     return `"${MediaImageVariant.of(hash, spec)}"`;
   }
 
-  /** The upload's hash a variant name was made from. */
+  /** The upload's hash a variant name was made from, as `key` wrote it. */
   static hashOf(variant: string): string {
     return variant.split(".")[0];
   }

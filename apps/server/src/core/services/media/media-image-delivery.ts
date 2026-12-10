@@ -80,7 +80,7 @@ export class MediaImageDelivery {
     const current = new Map<string, string>();
     for (const entry of await this.catalog.allAssets()) {
       const asset = MediaCatalog.toAsset(entry);
-      if (asset.state === "active") current.set(entry.id, asset.hash);
+      if (asset.state === "active") current.set(entry.id, MediaImageVariant.key(asset.hash));
     }
     return cache.sweep(current);
   }

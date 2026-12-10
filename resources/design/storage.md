@@ -1136,26 +1136,35 @@ cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
   keeps an exact total: writes, the first count from disk and sweeps run one
   at a time in one queue, so none of them sees another half done. A write that
   arrives while a sweep waits or walks is skipped rather than queued, so a
-  finished resize never holds its slot behind the walk. A write
-  that would pass the ceiling is declined: the answer is still sent, only not
-  kept. Every file is charged in whole 4 KiB blocks (an empty `.original`
-  marker as one), so many small files cannot pass the ceiling on disk. A
-  rename over an existing copy stops counting the old one; a stale file the
-  sweep could not remove still counts, and a temp file that could not be
-  removed, or a sweep that failed part way, makes the next write count the
-  disk again. A count that cannot read a directory (anything but "not
-  there") fails rather than coming up short, and admits nothing until it
-  succeeds. Anything in the root that is not a directory, such as a
-  `.DS_Store`, is passed over. Before this, a crawler asking for
+  finished resize never holds its slot behind the walk. **A write that does
+  not fit first removes the least recently used files**, down to 90% of the
+  ceiling, so a full cache keeps caching: had it declined instead, a crawler
+  that filled it once could make every later request resize again, which is
+  where the eight-copy bound on its CPU would be lost. A hit moves a file's
+  modified time to now, so "least recently used" means least recently asked
+  for, and a crawler's fresh copies do not outlive popular ones. A copy
+  larger than half the ceiling is served, not kept. Every file is charged in
+  whole 4 KiB blocks (an empty `.original` marker as one), and each asset
+  directory as one block, so many small files cannot pass the ceiling on
+  disk. A rename over an existing copy stops counting the old one; a stale
+  file or directory the sweep could not remove still counts, and a temp file
+  that could not be removed makes the next write count the disk again. A
+  count that cannot read a directory (anything but "not there") fails rather
+  than coming up short, and writes are then skipped, not recounted each time,
+  until a sweep reads the cache again. Anything in the root that is not a
+  directory, such as a `.DS_Store`, is passed over. Before this, a crawler asking for
   every asset at all eight variants could fill the data disk within the hour.
 - **Swept.** An hourly sweep (`MediaImageCacheSweepTimer`, the shape of
   `TrashSweepTimer`) removes directories whose asset is no longer active and
   files whose hash is not the asset's current one, then, while the directory
-  is over 1 GiB, or has no room for the largest write declined since the last
-  sweep, the oldest files by modification time until it is under 90% of that
-  and that write would fit. Writes are a temp file renamed over the name, as
+  is over 1 GiB, the least recently used files until it is under 90% of
+  that. Writes are a temp file renamed over the name, as
   `FsBlobStorage.put` does (D67), so two processes sharing the directory never
   see half a file.
+- **Named by a safe hash.** A copy's name starts with the asset's hash when
+  that is letters, digits, `-` and `_` (every sha256 is), else with the
+  hash's own sha256 (`MediaImageVariant.key`), so an asset whose hash
+  `reconcile` adopted from an odd pre-D23 blob key is cached like any other.
 - **Behind an interface** (`MediaImageCache`), with the directory as its one
   implementation, so a shared cache can replace it later without touching the
   route. A `SiloService` built without a cache directory — a test, an embedder

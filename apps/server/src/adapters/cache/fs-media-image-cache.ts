@@ -28,18 +28,19 @@ export class FsMediaImageCache implements MediaImageCache {
   private static readonly Upload = ".original";
   /** A temp file older than this was left by a crash, not a write in progress. */
   private static readonly StaleTempMs = 60 * 60 * 1000;
-  /** Files are charged in whole blocks of this size, an empty marker as one,
-   *  so many small files cannot pass the ceiling on disk. */
+  /** Files are charged in whole blocks of this size, an empty marker and each
+   *  asset directory as one, so many small files cannot pass the ceiling on
+   *  disk. */
   private static readonly BlockBytes = 4096;
 
   private readonly root: string;
   private readonly maxBytes: number;
-  /** What the files here are charged, or `null` until counted from disk.
-   *  Only ever changed inside `exclusive`, so it is exact. */
+  /** What the cache is charged, or `null` until counted from disk. Only ever
+   *  changed inside `exclusive`, so it is exact. */
   private used: number | null = null;
-  /** The largest write declined since the last sweep, which that sweep makes
-   *  room for even when the cache is not over the ceiling. */
-  private declined = 0;
+  /** Set when a count failed: writes are skipped until a sweep counts again,
+   *  rather than every write walking the cache only to fail. */
+  private unreadable = false;
   /** Writes, counts and sweeps run one at a time, in arrival order. */
   private queue: Promise<unknown> = Promise.resolve();
   /** Set while a sweep waits or walks. A write then is skipped rather than
@@ -53,36 +54,54 @@ export class FsMediaImageCache implements MediaImageCache {
     this.maxBytes = maxBytes;
   }
 
+  /** A hit counts as use: its modified time moves to now, so a full cache
+   *  removes what nobody asks for, not what is popular. */
   async read(assetId: string, variant: string): Promise<MediaCachedImage | null> {
     const base = this.pathOf(assetId, variant);
-    const copy = await FsMediaImageCache.statOf(base + FsMediaImageCache.Copy);
+    const copyPath = base + FsMediaImageCache.Copy;
+    const copy = await FsMediaImageCache.statOf(copyPath);
     if (copy && copy.size > 0) {
-      return { kind: "copy", body: FileByteStream.open(base + FsMediaImageCache.Copy, 0, copy.size - 1), size: copy.size };
+      FsMediaImageCache.touch(copyPath);
+      return { kind: "copy", body: FileByteStream.open(copyPath, 0, copy.size - 1), size: copy.size };
     }
-    return (await FsMediaImageCache.statOf(base + FsMediaImageCache.Upload)) ? { kind: "upload" } : null;
+    const uploadPath = base + FsMediaImageCache.Upload;
+    if (!(await FsMediaImageCache.statOf(uploadPath))) return null;
+    FsMediaImageCache.touch(uploadPath);
+    return { kind: "upload" };
   }
 
   /**
-   * Keeps a copy unless the cache is at its ceiling. The route is public, so
-   * the ceiling is held on every write, not only by the hourly sweep. Writes
-   * and sweeps take turns, so the count is exact: a full cache declines, and
-   * the answer is still sent, only not kept, until the next sweep makes room.
+   * Keeps a copy. The route is public, so the ceiling is held on every write,
+   * not only by the hourly sweep: a write that does not fit first removes the
+   * least recently used files, down to 90% of the ceiling, so the cache keeps
+   * working when it is full. Writes, counts and sweeps take turns, so the
+   * count is exact.
    */
   async write(assetId: string, variant: string, bytes: Uint8Array | null): Promise<void> {
     const base = this.pathOf(assetId, variant);
     const target = base + (bytes ? FsMediaImageCache.Copy : FsMediaImageCache.Upload);
     const charge = FsMediaImageCache.charge(bytes?.byteLength ?? 0);
-    if (this.sweeping) return;
+    // A copy larger than half the cache would empty it to fit; it is served,
+    // not kept.
+    if (this.sweeping || charge > this.maxBytes * 0.5) return;
     await this.exclusive(async () => {
-      const used = (this.used ??= await this.measure());
-      if (used + charge > this.maxBytes) {
-        this.declined = Math.max(this.declined, charge);
-        return;
+      let used = await this.count();
+      if (used === null) return;
+      // Room for the file and, if its asset has none yet, its directory.
+      const room = charge + FsMediaImageCache.BlockBytes;
+      if (used + room > this.maxBytes) {
+        used = await this.recount(() => this.trim(Math.min(this.maxBytes * 0.9, this.maxBytes - room)));
+        // Files that would not go (a copy being sent, on Windows) can leave
+        // too little room: then this one is served, not kept.
+        if (used + room > this.maxBytes) return;
       }
       // Renamed over a copy already there, whose charge then goes.
       const old = await FsMediaImageCache.fileOf(target);
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      const temp = path.join(path.dirname(target), `.tmp-${crypto.randomBytes(8).toString("hex")}`);
+      const directory = path.dirname(target);
+      const created = (await fs.mkdir(directory, { recursive: true })) !== undefined;
+      used += created ? FsMediaImageCache.BlockBytes : 0;
+      this.used = used;
+      const temp = path.join(directory, `.tmp-${crypto.randomBytes(8).toString("hex")}`);
       try {
         await fs.writeFile(temp, bytes ?? new Uint8Array());
         await fs.rename(temp, target);
@@ -103,46 +122,37 @@ export class FsMediaImageCache implements MediaImageCache {
 
   async sweep(current: ReadonlyMap<string, string>): Promise<MediaImageCacheSweep> {
     this.sweeping = true;
-    return this.exclusive(async () => {
-      // Unknown until the walk ends: a walk that fails part way has already
-      // removed files, so the next write counts the disk again.
-      this.used = null;
-      const result: MediaImageCacheSweep = { removed: 0, bytes: 0 };
-      const kept: CacheFile[] = [];
-      // A file that would not go is still on disk, and still counts.
-      let stuck = 0;
+    try {
+      return await this.exclusive(() =>
+        this.recount(async () => {
+          const result: MediaImageCacheSweep = { removed: 0, bytes: 0 };
+          const kept: CacheFile[] = [];
+          // A file or directory that would not go is still on disk, and still counts.
+          let stuck = 0;
 
-      for (const assetId of await FsMediaImageCache.assets(this.root)) {
-        const directory = path.join(this.root, assetId);
-        const hash = current.get(assetId);
-        for (const name of await FsMediaImageCache.list(directory)) {
-          const file = await FsMediaImageCache.fileOf(path.join(directory, name));
-          if (!file) continue;
-          if (FsMediaImageCache.keep(name, hash, file)) kept.push(file);
-          else if (!(await FsMediaImageCache.remove(file, result))) stuck += FsMediaImageCache.chargeOf(file);
-        }
-        // Empty once its files are gone; refused while one is still being read.
-        await fs.rmdir(directory).catch(() => {});
-      }
+          for (const assetId of await FsMediaImageCache.assets(this.root)) {
+            const directory = path.join(this.root, assetId);
+            const hash = current.get(assetId);
+            for (const name of await FsMediaImageCache.list(directory)) {
+              const file = await FsMediaImageCache.fileOf(path.join(directory, name));
+              if (!file) continue;
+              if (FsMediaImageCache.keep(name, hash, file)) kept.push(file);
+              else if (!(await FsMediaImageCache.remove(file, result))) stuck += FsMediaImageCache.chargeOf(file);
+            }
+            // Gone once empty; refused while a file is left or still being read.
+            if (!(await fs.rmdir(directory).then(() => true, () => false))) stuck += FsMediaImageCache.BlockBytes;
+          }
 
-      // Past the ceiling, or without room for the largest write declined
-      // since the last sweep, the oldest copies go first, down to 90% of the
-      // ceiling and far enough for that write, so the next few copies do not
-      // set off another round at once.
-      let total = stuck + kept.reduce((sum, file) => sum + FsMediaImageCache.chargeOf(file), 0);
-      const target = Math.min(this.maxBytes * 0.9, this.maxBytes - this.declined);
-      if (total > this.maxBytes || total + this.declined > this.maxBytes) {
-        for (const file of kept.sort((left, right) => left.modified - right.modified)) {
-          if (total <= target) break;
-          if (await FsMediaImageCache.remove(file, result)) total -= FsMediaImageCache.chargeOf(file);
-        }
-      }
-      this.declined = 0;
-      this.used = total;
-      return result;
-    }).finally(() => {
+          // Past the ceiling, the least recently used copies go first, down to
+          // 90% of it, so the next few copies do not set off another round.
+          let used = stuck + FsMediaImageCache.sum(kept);
+          if (used > this.maxBytes) used -= await FsMediaImageCache.evict(kept, used - this.maxBytes * 0.9, result);
+          return { used, value: result };
+        })
+      );
+    } finally {
       this.sweeping = false;
-    });
+    }
   }
 
   /** Runs `task` after every write, count and sweep queued before it. */
@@ -150,6 +160,70 @@ export class FsMediaImageCache implements MediaImageCache {
     const run = this.queue.then(task, task);
     this.queue = run.catch(() => {});
     return run;
+  }
+
+  /** The count, from disk if it is not known. `null` while the cache cannot
+   *  be read, which skips writes until a sweep reads it again. */
+  private async count(): Promise<number | null> {
+    if (this.used !== null) return this.used;
+    if (this.unreadable) return null;
+    return this.recount(async () => {
+      const { files, directories } = await this.walk();
+      const used = FsMediaImageCache.sum(files) + directories * FsMediaImageCache.BlockBytes;
+      return { used, value: used };
+    });
+  }
+
+  /** Runs a walk that ends in a fresh count. While it runs, and if it fails
+   *  part way, the count is unknown; a failure also marks the cache
+   *  unreadable. */
+  private async recount<T>(task: () => Promise<{ used: number; value: T }>): Promise<T> {
+    this.used = null;
+    try {
+      const { used, value } = await task();
+      this.used = used;
+      this.unreadable = false;
+      return value;
+    } catch (caught) {
+      this.unreadable = true;
+      throw caught;
+    }
+  }
+
+  /** Removes the least recently used files until the cache is charged at
+   *  most `target`. */
+  private async trim(target: number): Promise<{ used: number; value: number }> {
+    const { files, directories } = await this.walk();
+    let used = FsMediaImageCache.sum(files) + directories * FsMediaImageCache.BlockBytes;
+    const settled = files.filter((file) => !path.basename(file.filePath).startsWith(".tmp-"));
+    if (used > target) used -= await FsMediaImageCache.evict(settled, used - target, { removed: 0, bytes: 0 });
+    return { used, value: used };
+  }
+
+  /** Every file in every asset directory, and how many directories. Throws on
+   *  anything but a missing entry, so a count is never quietly short. */
+  private async walk(): Promise<{ files: CacheFile[]; directories: number }> {
+    const files: CacheFile[] = [];
+    const assets = await FsMediaImageCache.assets(this.root);
+    for (const assetId of assets) {
+      const directory = path.join(this.root, assetId);
+      for (const name of await FsMediaImageCache.list(directory)) {
+        const file = await FsMediaImageCache.fileOf(path.join(directory, name));
+        if (file) files.push(file);
+      }
+    }
+    return { files, directories: assets.length };
+  }
+
+  /** Removes the least recently used of `files` until `needed` bytes of
+   *  charge are freed, and answers how much was. */
+  private static async evict(files: CacheFile[], needed: number, result: MediaImageCacheSweep): Promise<number> {
+    let freed = 0;
+    for (const file of [...files].sort((left, right) => left.modified - right.modified)) {
+      if (freed >= needed) break;
+      if (await FsMediaImageCache.remove(file, result)) freed += FsMediaImageCache.chargeOf(file);
+    }
+    return freed;
   }
 
   /** `size` bytes in whole blocks; an empty file is one block. */
@@ -161,18 +235,14 @@ export class FsMediaImageCache implements MediaImageCache {
     return FsMediaImageCache.charge(file.size);
   }
 
-  /** Every file's charge, before the first write after a start. Throws on
-   *  anything but a missing directory, so a short count never admits writes. */
-  private async measure(): Promise<number> {
-    let total = 0;
-    for (const assetId of await FsMediaImageCache.assets(this.root)) {
-      const directory = path.join(this.root, assetId);
-      for (const name of await FsMediaImageCache.list(directory)) {
-        const file = await FsMediaImageCache.fileOf(path.join(directory, name));
-        if (file) total += FsMediaImageCache.chargeOf(file);
-      }
-    }
-    return total;
+  private static sum(files: CacheFile[]): number {
+    return files.reduce((total, file) => total + FsMediaImageCache.chargeOf(file), 0);
+  }
+
+  /** Moves a file's modified time to now, without waiting or failing. */
+  private static touch(filePath: string): void {
+    const now = new Date();
+    void fs.utimes(filePath, now, now).catch(() => {});
   }
 
   /** Whether a file is a current copy of an asset that is still active. */
@@ -183,9 +253,10 @@ export class FsMediaImageCache implements MediaImageCache {
     return MediaImageVariant.hashOf(variant) === hash && MediaImageVariant.current(variant);
   }
 
-  /** Asset ids are catalog ULIDs; anything else never names a directory here. */
+  /** Asset ids are catalog ULIDs and variant names start with a safe hash
+   *  (`MediaImageVariant.key`); anything else never names a file here. */
   private pathOf(assetId: string, variant: string): string {
-    if (!/^[A-Za-z0-9]+$/.test(assetId) || !/^[A-Za-z0-9.]+$/.test(variant)) {
+    if (!/^[A-Za-z0-9]+$/.test(assetId) || !/^[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)*$/.test(variant)) {
       throw new Error(`invalid image cache name "${assetId}/${variant}"`);
     }
     return path.join(this.root, assetId, variant);

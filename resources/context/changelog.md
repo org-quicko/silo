@@ -25,7 +25,15 @@
   coming up short; and the sweep makes room for the largest write declined
   since the last one. Writes that arrive during a sweep are skipped rather
   than queued behind it; a failed temp cleanup or a sweep that fails part way
-  makes the next write recount; stray files in the root are ignored. `v` is
+  makes the next write recount; stray files in the root are ignored. A blind
+  review then found that a full cache declined every write until the hourly
+  sweep, so a crawler could fill it once and make every later request resize
+  again. Now a write that does not fit removes the least recently used files
+  down to 90% (a hit refreshes a file's modified time), a copy over half the
+  ceiling is not kept, each asset directory counts one block, a failed count
+  skips writes until a sweep instead of recounting on each, and
+  `MediaImageVariant.key` names a copy by the hash's sha256 when the hash is
+  not file-name safe, so reconciled assets are cached too. `v` is
   left out for a hash whose prefix would need
   encoding, and a cache lookup or write that throws synchronously is ignored.
 
