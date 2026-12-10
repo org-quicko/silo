@@ -1134,14 +1134,19 @@ cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
 - **Bounded on every write.** The route is public, so the 1 GiB ceiling is
   held when a copy is written, not only by the sweep: `FsMediaImageCache`
   keeps an exact total: writes, the first count from disk and sweeps run one
-  at a time in one queue, so none of them sees another half done. A write
+  at a time in one queue, so none of them sees another half done. A write that
+  arrives while a sweep waits or walks is skipped rather than queued, so a
+  finished resize never holds its slot behind the walk. A write
   that would pass the ceiling is declined: the answer is still sent, only not
   kept. Every file is charged in whole 4 KiB blocks (an empty `.original`
   marker as one), so many small files cannot pass the ceiling on disk. A
-  rename over an existing copy stops counting the old one; a temp file or a
-  stale file that could not be removed still counts. A count that cannot read
-  a directory (anything but "not there") fails rather than coming up short,
-  and admits nothing until it succeeds. Before this, a crawler asking for
+  rename over an existing copy stops counting the old one; a stale file the
+  sweep could not remove still counts, and a temp file that could not be
+  removed, or a sweep that failed part way, makes the next write count the
+  disk again. A count that cannot read a directory (anything but "not
+  there") fails rather than coming up short, and admits nothing until it
+  succeeds. Anything in the root that is not a directory, such as a
+  `.DS_Store`, is passed over. Before this, a crawler asking for
   every asset at all eight variants could fill the data disk within the hour.
 - **Swept.** An hourly sweep (`MediaImageCacheSweepTimer`, the shape of
   `TrashSweepTimer`) removes directories whose asset is no longer active and

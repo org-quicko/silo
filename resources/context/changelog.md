@@ -23,7 +23,10 @@
   rename over a copy stops counting the old one; a temp or stale file that
   would not go still counts; a count fails on anything but ENOENT rather than
   coming up short; and the sweep makes room for the largest write declined
-  since the last one. `v` is left out for a hash whose prefix would need
+  since the last one. Writes that arrive during a sweep are skipped rather
+  than queued behind it; a failed temp cleanup or a sweep that fails part way
+  makes the next write recount; stray files in the root are ignored. `v` is
+  left out for a hash whose prefix would need
   encoding, and a cache lookup or write that throws synchronously is ignored.
 
 - **1.9.0 has a release note (2026-12-10).**

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
@@ -94,18 +94,44 @@ describe("FsMediaImageCache", () => {
     expect(kept.filter((read) => read !== null)).toHaveLength(2);
   });
 
-  test("a sweep that runs among writes leaves the count exact", async () => {
+  test("a write queued before a sweep lands; one that arrives during it is skipped, not held", async () => {
     cache = new FsMediaImageCache(root, 2 * Block);
     const [first, second, third] = names(3);
-    await Promise.all([
-      cache.write(asset, first, new Uint8Array(Block)),
-      cache.sweep(new Map([[asset, "hash"]])),
-      cache.write(asset, first, new Uint8Array(100)),
-      cache.write(asset, second, new Uint8Array(Block)),
-    ]);
-    // Two blocks on disk, so a third is declined, not let in by a low count.
+    const before = cache.write(asset, first, new Uint8Array(Block));
+    const sweep = cache.sweep(new Map([[asset, "hash"]]));
+    const during = cache.write(asset, second, new Uint8Array(Block));
+    await Promise.all([before, sweep, during]);
+    expect(await cache.read(asset, first)).not.toBeNull();
+    expect(await cache.read(asset, second)).toBeNull();
+
+    // After the sweep the count is exact: one block used, one free.
+    await cache.write(asset, second, new Uint8Array(Block));
     await cache.write(asset, third, new Uint8Array(Block));
+    expect(await cache.read(asset, second)).not.toBeNull();
     expect(await cache.read(asset, third)).toBeNull();
+  });
+
+  test("a stray file in the root is passed over by the count and the sweep", async () => {
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(path.join(root, ".DS_Store"), "x");
+    await cache.write(asset, names(1)[0], new Uint8Array(Block));
+    expect(await cache.read(asset, names(1)[0])).not.toBeNull();
+    expect((await cache.sweep(new Map([[asset, "hash"]]))).removed).toBe(0);
+  });
+
+  test("a write that fails before its temp file exists charges nothing", async () => {
+    cache = new FsMediaImageCache(root, 2 * Block);
+    const [first, second, third] = names(3);
+    const failing = spyOn(fs, "writeFile").mockRejectedValueOnce(Object.assign(new Error("no space"), { code: "ENOSPC" }));
+    try {
+      await expect(cache.write(asset, first, new Uint8Array(Block))).rejects.toThrow("no space");
+    } finally {
+      failing.mockRestore();
+    }
+    await cache.write(asset, second, new Uint8Array(Block));
+    await cache.write(asset, third, new Uint8Array(Block));
+    expect(await cache.read(asset, second)).not.toBeNull();
+    expect(await cache.read(asset, third)).not.toBeNull();
   });
 
   test("rewriting a copy counts its bytes once", async () => {
