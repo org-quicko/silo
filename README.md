@@ -222,9 +222,9 @@ script.
 Two first-party plugins live in this repository. They use the same contract a
 third-party package uses, and neither is bundled or enabled for you:
 
-- [silo-plugin-observability](plugins/silo-plugin-observability): API traffic,
+- [silo-plugin-observability](plugins/silo/observability): API traffic,
   errors, latency, process memory and CPU, and storage use.
-- [silo-plugin-strapi-import](plugins/silo-plugin-strapi-import): imports a
+- [silo-plugin-strapi-import](plugins/silo/strapi-import): imports a
   Strapi 5 SQLite export into silo collections, with the media.
 
 Full guide: [resources/guide/plugins.md](resources/guide/plugins.md).

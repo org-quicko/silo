@@ -146,7 +146,7 @@ memory.
 ## Install
 
 ```sh
-silo add ./plugins/silo-plugin-strapi-import
+silo add ./plugins/silo/strapi-import
 silo plugin doctor
 ```
 
@@ -203,8 +203,8 @@ Every default above is applied by the plugin, because silo validates
 ## Development
 
 ```sh
-bun test plugins/silo-plugin-strapi-import   # from the repository root
-bun x tsc --noEmit -p plugins/silo-plugin-strapi-import/tsconfig.json
+bun test plugins/silo/strapi-import   # from the repository root
+bun x tsc --noEmit -p plugins/silo/strapi-import/tsconfig.json
 ```
 
 No build step, and no runtime dependency on silo: the plugin reaches the host
@@ -234,7 +234,7 @@ and nothing below reaches back up. The panel stays one file because
 server inside the API.
 
 The traps this plugin exists to avoid, and the reasoning behind each mapping
-choice, are in [resources/design/plugins.md](../../resources/design/plugins.md).
+choice, are in [resources/design/plugins.md](../../../resources/design/plugins.md).
 
 ## Licence
 

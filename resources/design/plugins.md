@@ -1968,7 +1968,7 @@ surface reading the wrong one of two sources, the question to ask next is which
 ## 13.20 Bytes, panels, and the first first-party plugin (D41)
 
 > **Built.** §13.11 had nothing outstanding after §13.19, so this is not a phase —
-> it is what writing a real plugin found. `plugins/silo-plugin-strapi-import` is
+> it is what writing a real plugin found. `plugins/silo/strapi-import` is
 > silo's first first-party plugin, and three of the four things below exist
 > because it could not be written without them.
 
@@ -2533,7 +2533,7 @@ attached to the line it came from and a CRLF config is not quietly rewritten.
 
 ## 13.23 Observability is a core fact with a plugin presentation (D52)
 
-`plugins/silo-plugin-observability` is the second first-party package. It shows
+`plugins/silo/observability` is the second first-party package. It shows
 API volume, errors, latency, process resources and local storage, and it found a
 different missing boundary than the Strapi importer did: a worker can observe
 content lifecycle events, but it cannot honestly infer what happened at the

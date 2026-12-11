@@ -1,0 +1,28 @@
+{
+  "name": "@company.quicko/framer-plugin-silo",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Framer plugin: browse and upload media in a Silo instance and place it on the canvas.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "pack": "npx framer-plugin-tools@latest pack"
+  },
+  "dependencies": {
+    "@framer/plugin": "^5.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^6",
+    "typescript": "^5.9",
+    "vite": "^8",
+    "vite-plugin-framer": "^1.1.1",
+    "vite-plugin-mkcert": "^1"
+  }
+}

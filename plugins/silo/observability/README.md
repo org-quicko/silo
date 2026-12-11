@@ -13,7 +13,7 @@ and that route reads silo's bounded core snapshot through the ordinary
 ## Install
 
 ```sh
-silo add ./plugins/silo-plugin-observability
+silo add ./plugins/silo/observability
 silo plugin doctor
 ```
 
@@ -78,8 +78,8 @@ latency band for its share, or a status bar for its count. Each panel carries an
 ## Development
 
 ```sh
-bun x tsc --noEmit -p plugins/silo-plugin-observability/tsconfig.json
-bun test plugins/silo-plugin-observability
+bun x tsc --noEmit -p plugins/silo/observability/tsconfig.json
+bun test plugins/silo/observability
 ```
 
 The plugin has no build step and no runtime dependency on silo. `silo:api` is a

@@ -6,7 +6,7 @@ const Root = path.resolve(import.meta.dir, "../../../..");
 const Canonical = path.join(Root, "apps/server/src/plugins/host/silo-api-types.d.ts");
 
 /**
- * The first-party packages under `plugins/` are held to the contract they
+ * The first-party packages under `plugins/silo/` are held to the contract they
  * advertise, and `silo:api` is the whole of it.
  *
  * `create-silo-plugin-drift.test.ts` already guards the copy the *scaffolder*
@@ -21,13 +21,13 @@ const Canonical = path.join(Root, "apps/server/src/plugins/host/silo-api-types.d
  * honest while something fails when it drifts.
  */
 describe("the first-party plugins do not drift from silo's contract", () => {
-  const plugins = ["silo-plugin-observability", "silo-plugin-strapi-import"];
+  const plugins = ["observability", "strapi-import"];
 
   for (const plugin of plugins) {
     test(`${plugin} carries silo's own silo:api types`, async () => {
       const original = await fs.readFile(Canonical, "utf8");
       const shipped = await fs.readFile(
-        path.join(Root, "plugins", plugin, "src/types/silo-api.d.ts"),
+        path.join(Root, "plugins", "silo", plugin, "src/types/silo-api.d.ts"),
         "utf8",
       );
       expect(shipped).toBe(original);

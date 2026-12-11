@@ -20,10 +20,11 @@ and every decision (D1–D119) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
-`packages/shared`, three published clients, and first-party plugins in
-`plugins/`. The internal docs are in `resources/` (`context/`, `design/`,
-`guide/`, `openapi.json`, and `release-notes/` for a release that needs
-one); `docs/` is the public Mintlify site.
+`packages/shared`, three published clients, first-party plugins in
+`plugins/silo/`, and the Framer plugin in `plugins/framer/silo/` (npm,
+outside the workspace). The internal docs are in `resources/` (`context/`,
+`design/`, `guide/`, `openapi.json`, and `release-notes/` for a release that
+needs one); `docs/` is the public Mintlify site.
 [repo-map.md](resources/context/repo-map.md) says where everything lives.
 [architecture.md](resources/context/architecture.md) says how it fits together.
 

@@ -6,8 +6,8 @@ import { PluginGrantResolver } from "../../src/plugins/registry/plugin-grant-res
 
 describe("the first-party observability package", () => {
   test("its checked-in manifest is accepted by the real host", async () => {
-    const plugins = path.resolve(import.meta.dir, "../../../../plugins");
-    const resolved = await ManifestReader.read(plugins, "silo-plugin-observability");
+    const plugins = path.resolve(import.meta.dir, "../../../../plugins/silo");
+    const resolved = await ManifestReader.read(plugins, "observability");
     expect(resolved.manifest.contributes.ui?.title).toBe("Observability");
     expect(resolved.manifest.contributes.routes).toHaveLength(1);
 

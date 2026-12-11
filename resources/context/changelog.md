@@ -4,6 +4,19 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **First-party plugins grouped by what they plug into (2026-12-11).**
+  `plugins/silo-plugin-observability` and `plugins/silo-plugin-strapi-import`
+  moved to `plugins/silo/observability` and `plugins/silo/strapi-import`, to
+  make room for plugins that run elsewhere. The Framer plugin (0.2.0) moved in
+  from company-quicko's `resources/plugins/framer/silo` to
+  `plugins/framer/silo`; it stays a standalone npm package outside the
+  workspace glob, so neither `bun install` nor the root typecheck reaches it.
+  Only the folders changed: each package keeps its
+  `package.json` name, which is what `silo add` installs under and what
+  `silo.toml`, grants and the lockfile refer to, so an existing install is
+  unaffected. The root workspaces glob is now `plugins/silo/*`, and the two
+  first-party plugin tests read the new paths.
+
 - **1.8.0 has a release note (2026-12-04).**
   `resources/release-notes/1.8.0.md` covers durable outbound webhooks (D116),
   media write claims per folder (D117), the server log in the admin (D118) and

@@ -13,7 +13,7 @@ dependency supports an optional in-memory read cache.
 
 It is flat under `packages/` rather than nested at `packages/api-client/typescript/`
 for one mechanical reason: the root `package.json` declares
-`workspaces: ["apps/*", "packages/*", "plugins/*"]`, so a package two levels
+`workspaces: ["apps/*", "packages/*", "plugins/silo/*"]`, so a package two levels
 deep is not a member — `bun install` would not link it, `@silo/shared` would
 not resolve in its tests, and `tsc -b` at the root would not see it. A second
 language client becomes `packages/silo-client-python/` and nothing moves.

@@ -1,0 +1,694 @@
+/* framer-plugin/framer.css styles inputs, selects and buttons and supplies the colour variables. */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 15px 15px;
+  gap: 10px;
+  color: var(--framer-color-text);
+}
+
+h1 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 4px 0 0;
+}
+
+p {
+  margin: 0;
+}
+
+.muted,
+.hint,
+.status,
+.footer {
+  color: var(--framer-color-text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.status {
+  text-align: center;
+  padding: 16px 0;
+}
+
+/* Connect */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--framer-color-text-secondary);
+}
+
+.form input {
+  width: 100%;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.form-actions button {
+  flex: 1;
+}
+
+/* Notices */
+
+.notice {
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 8px 10px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notice-error {
+  background: rgba(255, 59, 48, 0.1);
+  color: var(--framer-color-text);
+}
+
+.notice-warning {
+  background: rgba(255, 170, 0, 0.12);
+  color: var(--framer-color-text);
+}
+
+.notice-actions {
+  display: flex;
+}
+
+.notice-actions button {
+  flex: 1;
+}
+
+/* Header */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.instance-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  height: auto;
+  width: auto;
+  color: var(--framer-color-tint);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.link-button:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+/* Library */
+
+.library {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolbar input {
+  width: 100%;
+}
+
+.toolbar-row {
+  display: flex;
+  gap: 8px;
+}
+
+.toolbar-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  align-content: start;
+  flex: 1;
+  min-height: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tile-preview {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--framer-color-bg-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tile-preview:hover {
+  outline: 2px solid var(--framer-color-tint);
+  outline-offset: -2px;
+}
+
+.tile-preview:disabled {
+  cursor: default;
+  outline: none;
+}
+
+.tile-preview img,
+.tile-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+
+.file-ext {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--framer-color-text-tertiary);
+}
+
+.tile-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.tile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--framer-color-text-secondary);
+}
+
+.load-more {
+  width: 100%;
+}
+
+.uploads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.upload {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.upload-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-state {
+  color: var(--framer-color-text-tertiary);
+}
+
+.upload-done .upload-state {
+  color: var(--framer-color-tint);
+}
+
+.upload-failed .upload-state {
+  color: #ff3b30;
+  max-width: 60%;
+}
+
+.footer {
+  border-top: 1px solid var(--framer-color-divider);
+  padding-top: 8px;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--framer-color-tint);
+  border-radius: 10px;
+  background: var(--framer-color-bg);
+  opacity: 0.95;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* Native dropdown lists ignore the plugin's dark theme unless told which scheme to use. */
+
+[data-framer-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-framer-theme='light'] {
+  color-scheme: light;
+}
+
+select option {
+  background: var(--framer-color-bg);
+  color: var(--framer-color-text);
+}
+
+/* Folder breadcrumbs */
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  min-height: 20px;
+}
+
+.crumb-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crumb {
+  background: none;
+  border: none;
+  height: auto;
+  width: auto;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--framer-color-tint);
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb:hover:not(:disabled) {
+  background: var(--framer-color-bg-tertiary);
+}
+
+.crumb.crumb-current,
+.crumb:disabled {
+  color: var(--framer-color-text);
+  font-weight: 600;
+  cursor: default;
+  opacity: 1;
+}
+
+.crumb-separator {
+  color: var(--framer-color-text-tertiary);
+}
+
+/* All / Images / Videos */
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--framer-color-bg-tertiary);
+}
+
+.segment {
+  flex: 1;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--framer-color-text-tertiary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.segment:hover {
+  background: transparent;
+  color: var(--framer-color-text);
+}
+
+.segment-active,
+.segment-active:hover {
+  background: var(--framer-color-bg);
+  color: var(--framer-color-text);
+  font-weight: 600;
+}
+
+/* Folder tiles */
+
+.tile-folder {
+  color: var(--framer-color-text-tertiary);
+}
+
+.tile-folder:hover {
+  color: var(--framer-color-tint);
+}
+
+/* Path bar: breadcrumbs and the new-folder button */
+
+.path-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.path-bar .breadcrumbs {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--framer-color-text-tertiary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--framer-color-bg-tertiary);
+  color: var(--framer-color-text);
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* New folder tile */
+
+.tile-folder-new {
+  color: var(--framer-color-tint);
+  cursor: default;
+}
+
+.tile-folder-new:hover {
+  outline: none;
+}
+
+.tile-name-input {
+  width: 100%;
+  height: 22px;
+  font-size: 11px;
+  padding: 0 6px;
+}
+
+/* Delete */
+
+.tile-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.icon-button-small {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+}
+
+.icon-button-danger:hover:not(:disabled) {
+  color: #ff3b30;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 12px;
+  background: var(--framer-color-bg);
+  color: var(--framer-color-text);
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.dialog h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dialog-actions button {
+  flex: 1;
+}
+
+.button-danger,
+.button-danger:hover:not(:disabled) {
+  background: #ff3b30;
+  color: #fff;
+  border: none;
+}
+
+.button-danger:disabled {
+  opacity: 0.5;
+}
+
+/* Only show a tile's delete button while the tile is hovered or has keyboard focus. */
+
+.tile .icon-button-danger {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.tile:hover .icon-button-danger,
+.tile:focus-within .icon-button-danger {
+  opacity: 1;
+}
+
+
+/* Silo picker
+   Framer's stylesheet gives every <button> a fill, centred bold text and full width, with dark-mode
+   and hover rules more specific than a single class, so the menu's buttons reset them here. */
+
+.instance-menu {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.instance-trigger {
+  justify-content: space-between !important;
+  gap: 8px;
+  padding: 0 10px !important;
+  font-weight: 500 !important;
+}
+
+.instance-trigger svg {
+  flex-shrink: 0;
+  color: var(--framer-color-text-tertiary);
+}
+
+.instance-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--framer-color-bg);
+  border: 1px solid var(--framer-color-divider);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.instance-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.instance-list button {
+  height: 28px !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  font-weight: 500 !important;
+  transition: none !important;
+}
+
+.instance-item {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between !important;
+  gap: 8px;
+  padding: 0 8px !important;
+  color: var(--framer-color-text) !important;
+}
+
+.instance-row:hover .instance-item,
+.instance-add:hover {
+  background: var(--framer-color-bg-tertiary) !important;
+}
+
+.instance-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.instance-check {
+  flex-shrink: 0;
+  color: var(--framer-color-text-secondary);
+}
+
+.instance-add {
+  justify-content: flex-start !important;
+  color: var(--framer-color-text-tertiary) !important;
+}
+
+.instance-add:hover {
+  color: var(--framer-color-text) !important;
+}
+
+/* The remove button sits over the right end of the row and only shows on hover, in place of the check. */
+
+.instance-remove {
+  position: absolute;
+  right: 4px;
+  width: 20px !important;
+  height: 20px !important;
+  padding: 0 !important;
+  border-radius: 4px !important;
+  color: var(--framer-color-text-tertiary) !important;
+  opacity: 0;
+}
+
+.instance-row:hover .instance-remove,
+.instance-remove:focus-visible {
+  opacity: 1;
+}
+
+.instance-row:hover .instance-check {
+  visibility: hidden;
+}
+
+.instance-remove:hover {
+  color: #ff3b30 !important;
+}
+
+/* Flat buttons elsewhere in the plugin: keep Framer's filled button style from showing through in
+   dark mode, where its rules outrank a single class. */
+
+.link-button,
+.crumb,
+.icon-button,
+.segment {
+  background-color: transparent !important;
+  transition: none !important;
+}
+
+.crumb:hover:not(:disabled),
+.icon-button:hover:not(:disabled) {
+  background-color: var(--framer-color-bg-tertiary) !important;
+}
+
+.segment-active,
+.segment-active:hover {
+  background-color: var(--framer-color-bg) !important;
+}
+
+.tile-preview,
+.tile-preview:hover {
+  background-color: var(--framer-color-bg-tertiary) !important;
+}
