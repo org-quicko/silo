@@ -61,7 +61,7 @@ Hono web framework on Bun. JSON everywhere. Admin UI served at `/`; API under `/
 | GET / PUT | `/api/media/settings` | where media URLs point and what may be uploaded (`media:configure`) — see §8.3 |
 | GET | `/api/settings` | every other table of `silo.toml`, with what is in force and what a restart is owed for (`settings:configure`) — see §8.4 |
 | PUT | `/api/settings/{table}` | rewrite one of them (`settings:configure`) |
-| GET | `/media/{id}` | public asset streaming, read from the store as it is sent and never held whole, one `Range` honoured as a `206` (D80; pre-D23 `/media/{blobKey}` still resolves). Every answer carries `nosniff` and `Content-Security-Policy: sandbox`; images, video, audio and PDF are `inline`, an SVG or any other type is a `Content-Disposition: attachment` (D83), because this origin also serves the admin and its saved keys. `?download=true` makes every type an `attachment` and never the reverse (D100): the admin's Download link, which a `download` attribute cannot make work across origins. CORS to any origin for `GET` and `HEAD` only (D101), for the admin's text preview on another origin; the bytes are public (D58) and `GET /api/media` already lists them to any origin |
+| GET | `/media/{id}` | public asset streaming, read from the store as it is sent and never held whole, one `Range` honoured as a `206` (D80; pre-D23 `/media/{blobKey}` still resolves). Every answer carries `nosniff` and `Content-Security-Policy: sandbox`; images, video, audio and PDF are `inline`, an SVG or any other type is a `Content-Disposition: attachment` (D83), because this origin also serves the admin and its saved keys. `?download=true` makes every type an `attachment` and never the reverse (D100): the admin's Download link, which a `download` attribute cannot make work across origins. CORS to any origin for `GET` and `HEAD` only (D101), for the admin's text preview on another origin; the bytes are public (D58) and `GET /api/media` already lists them to any origin. `?w=` answers a resized WebP copy (D120, storage §6.7) from `http/routes/media-stream-routes.ts` |
 | GET | `/api/plugins` | plugin grants, state, the gap between requested and granted, what each package `contributes`, and the author's reason for every claim (`plugins:read`) |
 | GET | `/api/plugins/{name}` | one grant; carries `ETag: "<rev>"` for the mutations below |
 | PUT / DELETE | `/api/plugins/{name}/grant` | approve or narrow (body is the **complete** granted set; omitted means everything the package says it **requires**) / withdraw (`plugins:grant`, `If-Match` required) |
@@ -210,9 +210,15 @@ claim names a path, so it covers an implied folder and one not made yet.
   "content_type": "image/png",
   "hash": "e3b0c442...",
   "state": "active",
-  "tags": ["hero"]
+  "tags": ["hero"],
+  "width": 1536,
+  "height": 1024
 }
 ```
+
+`width` and `height` are the picture's upright size, measured on upload and
+replace for a JPEG, PNG or WebP and absent otherwise (D120, storage §6.7).
+`silo media measure` fills them in for assets stored before D120.
 
 `blob_key` is a stored field, so the policy that generates it is one function
 and can change without touching the record shape. Folders are metadata: the
@@ -429,8 +435,8 @@ normal `5xx`/`4xx` rather than being folded silently into `failed`.
 **`POST /api/media/{id}/content`** replaces an asset's bytes (D67). A
 multipart body with one `file` part, the same shape an upload takes. The id,
 the `silo://media/<id>` reference, the URL, the filename, the folder and the
-tags all survive; `size`, `hash` and `content_type` are re-derived from what
-arrived, the record's `rev` and `updated_at` move, and **no entry is
+tags all survive; `size`, `hash`, `content_type`, `width` and `height` are
+re-derived from what arrived, the record's `rev` and `updated_at` move, and **no entry is
 rewritten** — every reference now resolves to the new file because it always
 resolved through the id.
 

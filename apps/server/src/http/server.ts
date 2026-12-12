@@ -12,6 +12,7 @@ import { ArchiveTooLargeError } from "../core/errors/archive-too-large-error";
 import { NotFoundError } from "../core/errors/not-found-error";
 import { ConflictError } from "../core/errors/conflict-error";
 import { MediaArchiveBusyError } from "../core/errors/media-archive-busy-error";
+import { MediaImageBusyError } from "../core/errors/media-image-busy-error";
 import { MediaDeleteStalledError } from "../core/errors/media-delete-stalled-error";
 import { PluginStartError } from "../core/errors/plugin-start-error";
 import { UnauthorizedError } from "../core/errors/unauthorized-error";
@@ -312,6 +313,14 @@ export class SiloServer {
           { error: { code: "busy", message: err.message } },
           503,
           { "Retry-After": String(MediaArchiveBusyError.RetryAfterSeconds) }
+        );
+      }
+      // Every resize slot and waiting place is taken (D120): shed, not queued.
+      if (err instanceof MediaImageBusyError) {
+        return c.json(
+          { error: { code: "busy", message: err.message } },
+          503,
+          { "Retry-After": String(MediaImageBusyError.RetryAfterSeconds) }
         );
       }
       // A `Range` wholly outside the object (D80). `Content-Range` names the

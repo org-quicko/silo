@@ -105,6 +105,28 @@ How a media URL is formed depends on your `base_url` setting and your storage ba
 
 Silo streams the file from the store on the fly — it is never buffered whole. A `Range: bytes=...` request returns `206 Partial Content`, so video and audio players can seek correctly.
 
+## Responsive images
+
+Add `?w=` to an image's URL to get a smaller WebP copy, so a phone does not download a picture sized for a large monitor.
+
+| Parameter | Values | What you get |
+|---|---|---|
+| `w` | `512`, `1024`, `2048`, `4096` | A WebP that many pixels wide. Never wider than the original. |
+| `lossless` | `true` | A lossless copy instead of the default (quality 90). Needs `w`. |
+
+Each asset's record in the media API (`GET /api/media/{id}`) has a ready-made `srcset`, plus its `width` and `height`. Use them as they are:
+
+```html
+<img src="https://cms.example.com/media/<id>?w=1024"
+     srcset="<the asset's srcset>"
+     sizes="(max-width: 600px) 100vw, 50vw"
+     width="<width>" height="<height>" alt="">
+```
+
+Use the `srcset` field rather than adding `?w=` to the asset's `url`. With a public S3 bucket, `url` points at the bucket, which cannot resize.
+
+Each copy is made the first time it is asked for, then kept on the server's disk. A file that cannot be resized (a GIF, an SVG, a PDF, a damaged image) is sent as it was uploaded. Images uploaded before your server had this feature have no `srcset` until you run `silo media measure` once.
+
 ## Folder management
 
 Folders are plain path strings. Create them explicitly or let an upload create them implicitly via the `folder` field.

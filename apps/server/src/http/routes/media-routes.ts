@@ -6,12 +6,9 @@ import { MediaAuthority } from "../auth/media-authority";
 import { RouteAuth } from "../auth/route-auth";
 import { TrashHeader } from "./trash-header";
 import { MediaInUseError } from "../../core/errors/media-in-use-error";
-import { MimeUtils } from "../../core/media/mime-utils";
 import { MediaPaths } from "../../core/media/media-paths";
-import { MediaDisposition } from "../../core/media/media-disposition";
-import { ByteRange } from "../../core/media/byte-range";
-import { ResponseSandbox } from "../response-sandbox";
 import { MediaArchiveRoutes } from "./media-archive-routes";
+import { MediaStreamRoutes } from "./media-stream-routes";
 import { MediaDeleteBatch } from "./media-delete-batch";
 import { MediaInUseDetails } from "./media-in-use-details";
 
@@ -273,67 +270,7 @@ export class MediaRoutes {
     });
 
     // ---- Public streaming ----
-    // By catalog id, so the URL survives a rename. A pre-D23 `/media/<key>`
-    // still resolves while an instance is being backfilled.
-
-    app.get("/media/:idOrKey", async (c: Context) => {
-      const idOrKey = c.req.param("idOrKey") || "";
-      if (idOrKey.includes("..") || idOrKey.includes("/") || idOrKey.includes("\\")) {
-        return c.text("invalid media identifier", 400);
-      }
-
-      // Opened, not read: the body is a handle the runtime sends as it goes,
-      // so a request costs the bytes it asks for and never the whole file
-      // held in memory (D80). A `Range` is honoured, which is what lets a
-      // browser seek a video without fetching all of it each time.
-      const media = await service.media.open(idOrKey, ByteRange.parse(c.req.header("range")));
-      if (!media) {
-        return c.text("not found", 404);
-      }
-
-      // These bytes are somebody's upload served from the origin the admin
-      // lives on, so they leave with the two headers that stop a browser
-      // treating them as a page here (D83): `nosniff`, a `sandbox` policy, and
-      // an `attachment` disposition for anything a browser could execute.
-      // `?download=true` asks for an attachment whatever the type (D100); only
-      // the literal `true` opts in, as with `force`.
-      const contentType = media.contentType || MimeUtils.lookup(media.filename || idOrKey);
-      const download = c.req.query("download") === "true";
-      const headers = ResponseSandbox.apply(
-        {
-          "Content-Type": contentType,
-          // Not `immutable` any more: an asset is addressed by a stable id, and
-          // what that id points at can be replaced. The hash gives revalidation
-          // something exact to compare (D23).
-          "Cache-Control": "public, max-age=3600",
-          "Accept-Ranges": "bytes",
-          "Content-Disposition": MediaDisposition.header(contentType, media.filename, { download }),
-        },
-        ResponseSandbox.MediaPolicy
-      );
-      if (media.hash) {
-        headers["ETag"] = `"${media.hash}"`;
-        if (c.req.header("if-none-match") === `"${media.hash}"`) {
-          return new Response(null, { status: 304, headers });
-        }
-      }
-      // Always a stream, never a `Blob` handed to the response: measured, the
-      // runtime reads a file handle whole per request where it forwards a
-      // stream as it goes. The length is stated here since a stream carries
-      // none, from the catalog or from the blob when a store answered one.
-      const length = media.range
-        ? media.range.end - media.range.start + 1
-        : media.size ?? (media.body instanceof Blob ? media.body.size : undefined);
-      if (length !== undefined) headers["Content-Length"] = String(length);
-      const body = media.body instanceof Blob ? media.body.stream() : media.body;
-
-      if (media.range) {
-        headers["Content-Range"] =
-          `bytes ${media.range.start}-${media.range.end}/${media.size ?? "*"}`;
-        return new Response(body, { status: 206, headers });
-      }
-      return new Response(body, { headers });
-    });
+    MediaStreamRoutes.register(app, service);
   }
 
   /** Validates the bulk delete body's `ids`: a non-empty array of non-empty

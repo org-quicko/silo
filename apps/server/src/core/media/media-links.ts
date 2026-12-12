@@ -170,6 +170,17 @@ export class MediaLinks {
     return this.origin ? `${this.origin}/media/${id}` : `/media/${id}`;
   }
 
+  /**
+   * Silo's own route for an asset, whatever the store: `base_url` when set,
+   * else the request's origin, else relative. Never the bucket's, because
+   * only silo answers `?w=` (D120); a bucket would send the whole upload at
+   * every width.
+   */
+  routeFor(id: string): string {
+    if (this.base) return `${this.base}/media/${id}`;
+    return this.origin ? `${this.origin}/media/${id}` : `/media/${id}`;
+  }
+
   private static trim(value: string): string {
     return typeof value === "string" ? value.replace(/\/+$/, "") : "";
   }

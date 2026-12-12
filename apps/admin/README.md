@@ -12,7 +12,7 @@ fallback.
 
 ## Quick start
 
-Requires Bun 1.3 or later, and a silo backend to point at.
+Requires Bun 1.4.5 or later, and a silo backend to point at.
 
 ```sh
 bun install                       # from the repository root

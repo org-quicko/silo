@@ -10,6 +10,10 @@ import type { MediaStream } from "../../media/media-stream";
 import type { ByteRangeRequest } from "../../media/byte-range";
 import type { MediaQuery } from "../../media/media-query";
 import type { MediaReconcileResult } from "../../media/media-reconcile-result";
+import type { MediaImageAnswer } from "../../media/media-image-answer";
+import type { MediaImageSpec } from "../../media/media-image-request";
+import type { MediaMeasureResult } from "../../media/media-measure-result";
+import type { MediaImageCacheSweep } from "../../ports/media-image-cache";
 import type { MediaRekeyResult } from "../../media/media-rekey-result";
 import type { MediaUsage } from "../../media/media-usage";
 import type { DeleteOptions } from "../../trash/delete-options";
@@ -38,6 +42,8 @@ import { MediaUsageScopes } from "./media-usage-scopes";
 import type { MediaPurgeOutcome, MediaPurgeResult } from "./media-purge-service";
 import { MediaPurgeService } from "./media-purge-service";
 import { MediaReconciler } from "./media-reconciler";
+import { MediaImageDelivery } from "./media-image-delivery";
+import { MediaMeasurer } from "./media-measurer";
 import { MediaRekeyer } from "./media-rekeyer";
 import { MediaReferenceGuard } from "./media-reference-guard";
 import { MediaTrashService } from "./media-trash-service";
@@ -55,11 +61,13 @@ export class MediaService {
   private readonly catalog: MediaCatalogStore;
   private readonly assets: MediaAssetService;
   private readonly delivery: MediaDelivery;
+  private readonly images: MediaImageDelivery;
   private readonly folders: MediaFolderService;
   private readonly folderMove: MediaFolderMoveService;
   private readonly deletion: MediaDeletionService;
   private readonly reconciler: MediaReconciler;
   private readonly rekeyer: MediaRekeyer;
+  private readonly measurer: MediaMeasurer;
   private readonly linkResolver: MediaLinkResolver;
   private readonly usageScopes: MediaUsageScopes;
   private readonly purgeService: MediaPurgeService;
@@ -76,11 +84,13 @@ export class MediaService {
     this.catalog = catalog;
     this.assets = new MediaAssetService(context, catalog, new MediaUsageCounter(context));
     this.delivery = new MediaDelivery(context, catalog);
+    this.images = new MediaImageDelivery(context, catalog);
     this.folders = new MediaFolderService(context, catalog);
     this.folderMove = new MediaFolderMoveService(context, catalog);
     this.deletion = new MediaDeletionService(context, catalog);
     this.reconciler = new MediaReconciler(context, catalog, this.deletion, trash);
     this.rekeyer = new MediaRekeyer(context, catalog);
+    this.measurer = new MediaMeasurer(context, catalog);
     this.referenceGuard = new MediaReferenceGuard(catalog);
     this.linkResolver = new MediaLinkResolver(context, catalog);
     this.usageScopes = new MediaUsageScopes(context, catalog);
@@ -193,6 +203,16 @@ export class MediaService {
     return this.delivery.open(idOrKey, range);
   }
 
+  /** A resized copy for `/media/{id}?w=` (D120), or word to send the upload. */
+  openImage(idOrKey: string, spec: MediaImageSpec, ifNoneMatch?: string): Promise<MediaImageAnswer | null> {
+    return this.images.open(idOrKey, spec, ifNoneMatch);
+  }
+
+  /** The hourly clean-up of resized copies `silo serve` runs (D120). */
+  sweepImageCache(): Promise<MediaImageCacheSweep> {
+    return this.images.sweep();
+  }
+
   /**
    * `force` skips the usage check and deletes over a live reference (D48).
    * Unless `permanent`, this moves the asset to the trash instead of running
@@ -289,6 +309,12 @@ export class MediaService {
    *  again. */
   rekey(options: { rewrite?: boolean } = {}): Promise<MediaRekeyResult> {
     return this.rekeyer.run(options);
+  }
+
+  /** Records the width and height of pictures stored before D120, so they
+   *  get a `srcset`. One-off, and safe to run again. */
+  measure(): Promise<MediaMeasureResult> {
+    return this.measurer.run();
   }
 
   /** The true, unfiltered scopes an operation on `ids` would change the

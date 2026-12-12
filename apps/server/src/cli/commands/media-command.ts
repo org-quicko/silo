@@ -1,7 +1,8 @@
 import { SiloService } from "../../core/services/silo-service";
 
 /**
- * `silo media <reconcile|rekey>` — the repairs the media catalog has (D23, D88).
+ * `silo media <reconcile|rekey|measure>` — the repairs the media catalog has
+ * (D23, D88, D120).
  *
  * Runs against the data dir with no server, like every other CLI command, so
  * it is also the recovery path when an instance will not start. Reconcile is
@@ -16,6 +17,10 @@ import { SiloService } from "../../core/services/silo-service";
  * instead of every read going through silo. Nothing depends on it having been
  * run — an old key still resolves — so it is an optimisation an operator
  * chooses, not a migration an upgrade forces.
+ *
+ * `measure` is the other one-off: it records the width and height of JPEG, PNG
+ * and WebP assets stored before D120, which is what gives them a `srcset`.
+ * Until it runs they are served as before, just without one.
  */
 export class MediaCommand {
   static async run(
@@ -26,13 +31,17 @@ export class MediaCommand {
     // positionals[0] is "media" — the subcommand is the one after it, same as
     // `silo keys <create|list|revoke>`.
     const sub = positionals[1];
-    if (sub !== "reconcile" && sub !== "rekey") {
-      console.error(`usage: silo media reconcile | silo media rekey [--rewrite]`);
+    if (sub !== "reconcile" && sub !== "rekey" && sub !== "measure") {
+      console.error(`usage: silo media reconcile | silo media rekey [--rewrite] | silo media measure`);
       process.exit(1);
     }
 
     if (sub === "rekey") {
       await MediaCommand.rekey(service, values.rewrite === true);
+      return;
+    }
+    if (sub === "measure") {
+      await MediaCommand.measure(service);
       return;
     }
 
@@ -64,6 +73,28 @@ export class MediaCommand {
       for (const key of response.orphans) {
         console.log(`  ${key}`);
       }
+    }
+  }
+
+  /** Records the sizes D120 needs for a `srcset`. Safe to run again. */
+  private static async measure(service: SiloService): Promise<void> {
+    const response = await service.media.measure();
+    console.log(
+      `measured ${response.measured}, already measured ${response.current}, skipped ${response.skipped}, unreadable ${response.unreadable}, missing ${response.missing}`
+    );
+    if (response.missing > 0) {
+      console.log(`
+Run "silo media reconcile" to decide what happens to records whose bytes are gone.`);
+    }
+    if (response.failed.length > 0) {
+      console.log(`
+${response.failed.length} could not be measured:`);
+      for (const failure of response.failed) {
+        console.log(`  ${failure.id}  ${failure.reason}`);
+      }
+      console.log(`
+They are served as before, without a srcset. Run again once the cause is fixed.`);
+      process.exit(1);
     }
   }
 
