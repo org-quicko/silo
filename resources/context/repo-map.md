@@ -16,10 +16,13 @@ silo/
 │  ├─ silo-client/            @org-quicko/silo-client — the published TypeScript API client (D61, D71)
 │  ├─ silo-client-java/       in.org.quicko.silo:client — the published Java API client (D69)
 │  └─ silo-client-dart/       silo_client — the published Dart API client (D91)
-├─ plugins/                   first-party plugins, one workspace package each
-│  └─ silo-plugin-strapi-import/  a Strapi 5 SQLite import — entries and media — with its own admin panel (D41)
-│     ├─ src/                     index.ts, then routes/ worker/ strapi/ staging/ silo/ panel/ types/
-│     └─ test/                    one file per subject, with support/ holding the synthetic export
+├─ plugins/                   first-party plugins, grouped by what they plug into
+│  └─ silo/                   plugins silo itself runs, one workspace package each
+│     ├─ observability/       API traffic, errors, latency and storage, drawn in an admin panel (D52)
+│     └─ strapi-import/       a Strapi 5 SQLite import — entries and media — with its own admin panel (D41)
+│        ├─ src/              index.ts, then routes/ worker/ strapi/ staging/ silo/ panel/ types/
+│        └─ test/             one file per subject, with support/ holding the synthetic export
+│  └─ framer/silo/            the Framer plugin: browses a silo media library, places files with the SiloMedia component; npm, outside the workspace
 ├─ tools/                     build, packaging, seeding and version tooling
 ├─ packaging/                 Homebrew formula template, RPM inputs, and compose/ (silo with Postgres)
 ├─ resources/                 context/ (what is), design/ (why), guide/ (how to use it), help/, release-notes/
@@ -135,7 +138,7 @@ There are two. Both are organised the way the server is — a directory per
 subject, with a one-way dependency direction — and both carry `silo:api`
 verbatim, which `first-party-plugin-drift.test.ts` holds them to.
 
-`silo-plugin-strapi-import/` is the larger:
+`silo/strapi-import/` is the larger:
 
 | Path | What it is |
 |------|------------|
@@ -150,7 +153,7 @@ verbatim, which `first-party-plugin-drift.test.ts` holds them to.
 | `src/types/silo-api.d.ts` | The `silo:api` declarations, verbatim from `apps/server/src/plugins/host/silo-api-types.d.ts` |
 | `test/` | One file per subject, with `support/` holding the synthetic Strapi export, a temp directory helper and a fake `ctx` |
 
-`silo-plugin-observability/` (D52) is deliberately the small one — it exists to
+`silo/observability/` (D52) is deliberately the small one — it exists to
 show that a first-party package holds no privilege a third-party package could
 not ask for. The measuring is silo's; the plugin only draws it:
 

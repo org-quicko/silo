@@ -1,7 +1,17 @@
 # plugins
 
-First-party silo plugins. Each subdirectory is a workspace package and follows
-the same contract as any third-party plugin (D31, `IMPLEMENTATION.md` §13):
+First-party plugins, grouped by what they plug into:
+
+- [`silo/`](silo) — plugins silo itself runs.
+- [`framer/`](framer) — plugins for other tools that talk to silo over its API.
+  [`framer/silo`](framer/silo) is the Framer plugin that browses a silo media
+  library and places files on the canvas. It stands alone (npm, not the Bun
+  workspace) and has its own [README](framer/silo/README.md).
+
+## Silo plugins
+
+Each subdirectory of `silo/` is a workspace package and follows the same
+contract as any third-party plugin (D31, `IMPLEMENTATION.md` §13):
 
 - `package.json` carries the static manifest under a `silo` key — the version
   range it supports, what it `contributes`, the `permissions` it asks for with a
@@ -22,8 +32,8 @@ Nothing here is loaded automatically. A plugin runs when it is placed under
 
 | | |
 |---|---|
-| [`silo-plugin-strapi-import`](silo-plugin-strapi-import) | Imports a Strapi 5 SQLite export into silo collections — entries, and the uploads they reference — driven from a panel in the admin. |
-| [`silo-plugin-observability`](silo-plugin-observability) | Shows normalized API traffic, errors and latency alongside process memory and bounded local-storage measurements. |
+| [`silo-plugin-strapi-import`](silo/strapi-import) | Imports a Strapi 5 SQLite export into silo collections — entries, and the uploads they reference — driven from a panel in the admin. |
+| [`silo-plugin-observability`](silo/observability) | Shows normalized API traffic, errors and latency alongside process memory and bounded local-storage measurements. |
 
 ## Why a first-party plugin is worth the space
 

@@ -7,7 +7,7 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "plugins/*"
+    "plugins/silo/*"
   ],
   "scripts": {
     "start": "bun run --cwd apps/server start",
