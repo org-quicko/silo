@@ -116,9 +116,7 @@ needs one); `docs/` is the public Mintlify site.
   and are taken back if the commit does not land, and an existing asset is
   never changed (D111). The env Data Transfer page can take another saved
   server as its source, with a key pasted for that copy (D112). The user
-  guide and the public transfer page describe it, and
-  [resources/release-notes/1.6.0.md](resources/release-notes/1.6.0.md) is
-  its release note.
+  guide and the public transfer page describe it.
 - **Plugins.** A plugin is a granted principal whose `ctx.fetch` goes through
   the real API (D34–D39). Plugins install and uninstall from the API or with
   `silo add` (D32, D42, D43), expose routes under `/api/ext/{name}/*`, and can
@@ -191,7 +189,10 @@ needs one); `docs/` is the public Mintlify site.
   are in [milestones.md](resources/design/milestones.md) §12.
   [IDEAS.md](IDEAS.md) holds loose ideas.
 
-**Most recent changes:** the 1.9.0 release note is
+**Most recent changes:** the 1.9.1 release note is
+[resources/release-notes/1.9.1.md](resources/release-notes/1.9.1.md), for the
+admin's touch layout on phones and narrow windows and two admin fixes. Before
+that, the 1.9.0 release note is
 [resources/release-notes/1.9.0.md](resources/release-notes/1.9.0.md), for
 resized images on `/media/{id}?w=`, the media API's `srcset` and
 `silo media measure` (D120). Before that, the 1.8.0 release note is
@@ -211,7 +212,7 @@ can be confined to a folder (D117): `media:<folder>:<create|delete|replace>` in 
 media write route checking where it lands (`MediaAuthority`), a
 `media.folder.rename` audit event (`MediaFolderGrantAudit`), folder-aware
 controls in the media library (`MediaAccess`) and a Media folders block in the
-key form's Advanced tab. Before that, CI, the release executables and the Docker image run Bun 1.4.5, and the 1.7.0 release note is [resources/release-notes/1.7.0.md](resources/release-notes/1.7.0.md). Before that, `EntryJsonEditor` in `apps/admin` now enforces strict
+key form's Advanced tab. Before that, CI, the release executables and the Docker image run Bun 1.4.5. Before that, `EntryJsonEditor` in `apps/admin` now enforces strict
 client-side JSON Schema validation via `EntryJsonSchema` (`unevaluatedProperties: false`
 at structured 2020-12 use-sites, `additionalProperties: false` on Draft-07 objects,
 keeping `any` / `{ type: "object" }` open), `EntryJsonValidator` (Ajv 2020-12 &
@@ -247,14 +248,11 @@ drawn from the designer's SVG:
 `apple-touch-icon.png` in `apps/admin/public/`, and the docs site's logo and
 favicon. CI, the release executables and the Docker image run Bun 1.4.4, and
 `PgErrorMap` reads Bun 1.4.4's code for a certificate that does not name the
-host. The release note is
-[resources/release-notes/1.6.3.md](resources/release-notes/1.6.3.md).
-Version numbers: silo's five manifests and `openapi.json`'s `info.version`
+host. Version numbers: silo's five manifests and `openapi.json`'s `info.version`
 through `set-version`, and by hand the three clients (from TypeScript 1.1.2,
 Java 1.1.0 and Dart 1.0.0), both first-party plugins (from 1.0.0), `bun.lock`
-and the client install snippets. The 1.6.0
-release note covers features and fixes, plus the Java client's binary break,
-the one breaking change; what the trash changes for operators (public bucket
+and the client install snippets. 1.6.0's one breaking change was the Java
+client's binary break; what the trash changes for operators (public bucket
 links, read keys, turning it off, the Strapi plugin) is on the public trash
 page. Before that, four trash fixes from the
 same check: `SILO_TRASH_ENABLED` takes only `true` or `false` and
