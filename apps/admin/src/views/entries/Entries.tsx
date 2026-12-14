@@ -32,6 +32,7 @@ import { EntryLabels } from './entry-labels'
 import { useColumnWidths } from './use-column-widths'
 import { useEntriesKeyboard } from './use-entries-keyboard'
 import { useEntriesData } from './use-entries-data'
+import { useMobileLayout } from '../../utils/use-mobile-layout'
 import { useMediaColumns } from './use-media-columns'
 import { useScrollMemory } from './use-scroll-memory'
 import styles from './Entries.module.css'
@@ -155,7 +156,15 @@ export function EntriesView({
   const location = useLocation()
   const contentRef = useScrollMemory(location, entries.length > 0)
 
-  const mediaById = useMediaColumns(url, apiKey, entries, extra)
+  // A phone can have hundreds of collapsed fields. Only resolve media for
+  // records the reader expanded, keeping the desktop batch unchanged.
+  const mobile = useMobileLayout()
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const visibleFields = useMemo(
+    () => mobile ? entries.filter((entry) => entry.id === expandedId) : entries,
+    [entries, expandedId, mobile],
+  )
+  const mediaById = useMediaColumns(url, apiKey, visibleFields, extra)
   const baseUrl = url ? (url.endsWith('/') ? url.slice(0, -1) : url) : ''
 
   /** Takes a path (D29), so the URL and the API speak the same language. */
@@ -332,8 +341,10 @@ export function EntriesView({
               onRemoveRow={removeFilterRow}
               onApplyFilter={applyFilter}
               sort={query.sort}
+              primary={primary}
+              onToggleSort={toggleSort}
               desc={desc}
-              onClearSort={() => onQueryChange({ ...query, sort: null, page: 1 })}
+              onClearSort={() => onQueryChange({ ...query, sort: null, desc: true, page: 1 })}
               eligibleColumns={eligibleColumns}
               selectedColumns={extra}
               showColumns={showColumns}
@@ -369,6 +380,8 @@ export function EntriesView({
               widths={widths}
               onResizeColumn={setWidth}
               onResetColumn={resetWidth}
+              expandedId={expandedId}
+              onExpand={setExpandedId}
               mediaById={mediaById}
               baseUrl={baseUrl}
               snippets={snippets}

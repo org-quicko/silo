@@ -44,3 +44,28 @@
 }
 
 .shortcutsButton:hover { background: var(--panel-2); color: var(--text-2); }
+
+:global([data-mobile]) .topbar {
+  display: flex;
+  flex: none;
+  height: auto;
+  gap: 8px;
+  padding: 8px 14px;
+  flex-wrap: wrap;
+}
+/* Docks into the space MobileNavigation's bar leaves on its right, over the
+   workspace shell rather than in this bar, so the page gives up no height. */
+:global([data-mobile]) .searchSlot {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  width: calc(100% - 20px);
+  justify-content: flex-end;
+  pointer-events: none;
+  z-index: 25;
+}
+:global([data-mobile]) .searchSlot > * { pointer-events: auto; }
+:global([data-mobile]) .topbar:has(.right > :only-child) { padding: 0; border: 0; }
+:global([data-mobile]) .right { gap: 6px; flex-wrap: wrap; }
+:global([data-mobile]) .shortcutsButton,
+:global([data-mobile]) .right:has(> :only-child) { display: none; }

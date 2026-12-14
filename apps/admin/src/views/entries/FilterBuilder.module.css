@@ -156,3 +156,15 @@
   font-family: var(--font-ui);
   font-size: 11.5px;
 }
+
+:global([data-mobile]) .row {
+  grid-template-columns: minmax(0, 1fr) 42px;
+  gap: 8px;
+}
+:global([data-mobile]) .row > * { grid-column: 1 / -1; min-width: 0; }
+:global([data-mobile]) .row .joinCell { grid-column: 1; justify-content: start; }
+:global([data-mobile]) .row .remove { grid-column: 2; grid-row: 1; width: 42px; height: 42px; }
+:global([data-mobile]) :is(.join, .field, .op, .value, .add) { min-height: 44px; }
+:global([data-mobile]) .rowGroup { border-bottom: 1px solid var(--line); padding: 0 0 12px; }
+:global([data-mobile]) .pathHint { padding: 6px 0; overflow-wrap: anywhere; }
+:global([data-mobile]) .actions { position: sticky; bottom: 0; background: var(--panel); padding-bottom: 10px; }

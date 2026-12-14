@@ -360,3 +360,15 @@
   color: var(--text-3);
   font-size: 12px;
 }
+
+:global([data-mobile]) :is(.scopeRow, .headerRow, .eventGrid, .formGrid) { grid-template-columns: minmax(0, 1fr); }
+:global([data-mobile]) :is(.scopeRow, .headerRow) { background: var(--bg); padding: 10px; border-radius: 8px; }
+:global([data-mobile]) :is(.fieldRow, .tabs, .secretBox, .attemptHead, .footerBar, .actions) { flex-wrap: wrap; }
+:global([data-mobile]) :is(.field, .cardSection) { min-width: 0; overflow-wrap: anywhere; }
+:global([data-mobile]) :is(.hookUrl, .hookName) { white-space: normal; overflow-wrap: anywhere; }
+:global([data-mobile]) :is(.input, .select, .filterSelect, .searchInput, .tab, .eventOption) { min-height: 44px; }
+:global([data-mobile]) .tab { padding: 8px 10px; }
+:global([data-mobile]) .fieldRow > * { flex-basis: 100%; }
+:global([data-mobile]) .attemptCard { overflow-wrap: anywhere; }
+
+:global([data-mobile]) .deliveryBody { display: grid; gap: 14px; padding: 16px; grid-template-columns: minmax(0, 1fr); }

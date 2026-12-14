@@ -349,3 +349,8 @@
   flex-shrink: 0;
   transition: transform 0.15s ease, color 0.15s ease;
 }
+
+:global([data-mobile]) :is(.itemSettings, .itemDelete, .headerBtn, .searchClear) { width: 44px; height: 44px; opacity: 1; }
+:global([data-mobile]) .columnHeader { height: 48px; }
+:global([data-mobile]) .columnSearch input { height: 42px; }
+:global([data-mobile]) .itemTitle { font-size: 15px; }

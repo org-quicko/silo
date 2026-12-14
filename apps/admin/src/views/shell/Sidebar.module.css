@@ -467,3 +467,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+:global([data-mobile]) .sidebar { width: 100% !important; height: 100%; }
+:global([data-mobile]) .resizer { display: none; }
+:global([data-mobile]) .scroll { overscroll-behavior-y: contain; }
+:global([data-mobile]) .header { padding-right: 56px; flex: none; }
+:global([data-mobile]) :is(.item, .newCollectionBtn, .instanceBtn) { min-height: 44px; font-size: 15px; }
+:global([data-mobile]) .groupIcon { width: 40px; height: 40px; }

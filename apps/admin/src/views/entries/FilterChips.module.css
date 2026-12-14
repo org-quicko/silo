@@ -69,3 +69,8 @@
 }
 
 .clearAll:hover { color: var(--bad); text-decoration: underline; }
+
+:global([data-mobile]) :is(.chip, .addChip, .clearAll) { min-height: 42px; max-width: 100%; }
+:global([data-mobile]) .chipBody { min-width: 0; min-height: 40px; }
+:global([data-mobile]) .chipField { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:global([data-mobile]) .chipRemove { width: 36px; height: 38px; }

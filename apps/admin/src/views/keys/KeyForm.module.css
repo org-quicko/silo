@@ -572,3 +572,19 @@ fieldset.section { min-width: 0; margin: 0; }
   .segmentSlash { display: none; }
   .secretBox { align-items: stretch; }
 }
+
+:global([data-mobile]) .wrap { overflow-wrap: anywhere; }
+:global([data-mobile]) :is(.section, .review, .success) { padding: 16px; }
+:global([data-mobile]) :is(.scopeRow, .scopeListFoot, .reviewHead, .summary, .successFooter, .advancedRowHead, .customHead, .patternsHead, .diffHead, .secretBox) { flex-wrap: wrap; }
+:global([data-mobile]) .scopeRow :is(select, input) { flex: 1 1 100%; min-height: 44px; }
+:global([data-mobile]) .scopeSlash { display: none; }
+:global([data-mobile]) .scopeRemove { width: 42px; height: 42px; margin-left: auto; }
+:global([data-mobile]) :is(.patternRow, .group, .diffRow, .capabilityOptions, .permissions) { grid-template-columns: minmax(0, 1fr); }
+:global([data-mobile]) .pickerTrigger { min-height: 44px; }
+:global([data-mobile]) .collectionOptions label { min-height: 40px; }
+
+:global([data-mobile]) .referenceRow { grid-template-columns: minmax(0, 1fr) 42px; gap: 6px; }
+:global([data-mobile]) .referenceRow button { width: 40px; height: 40px; grid-row: 1 / 3; grid-column: 2; }
+
+:global([data-mobile]) .referenceRow > span { grid-column: 1; }
+:global([data-mobile]) .referenceRow:not(:has(button)) { grid-template-columns: minmax(0, 1fr); }

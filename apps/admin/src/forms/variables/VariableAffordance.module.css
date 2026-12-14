@@ -31,6 +31,14 @@
   white-space: pre-wrap;
 }
 
+/* On a phone a sideways-scrolling field hides most of its value and catches
+   vertical swipes, so a single line wraps there too. Enter still adds no line. */
+:global([data-mobile]) .editableLine {
+  overflow-x: hidden;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
 /* A `div` has no placeholder, so it gets one. `.empty` rather than `:empty`,
    because the field always holds a text node for the caret to sit in. */
 .empty::before {

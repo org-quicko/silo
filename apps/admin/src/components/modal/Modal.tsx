@@ -8,10 +8,12 @@ export function Modal({
   onClose,
   children,
   size = 'md',
+  fullScreenOnMobile = false,
 }: {
   onClose: () => void
   children: ReactNode
   size?: 'md' | 'lg' | 'xl'
+  fullScreenOnMobile?: boolean
 }) {
   const modalId = useId()
   const onCloseRef = useRef(onClose)
@@ -36,7 +38,7 @@ export function Modal({
   }, [modalId])
 
   return (
-    <div className={styles.backdrop} onMouseDown={onClose}>
+    <div className={`${styles.backdrop} ${fullScreenOnMobile ? styles.full : ''}`} onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"

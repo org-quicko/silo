@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { ResponsivePopover } from '../../components/modal/ResponsivePopover'
 import { Eye, FolderInput, Link, Pencil, Replace, Trash2 } from 'lucide-react'
 import styles from './MediaLibrary.module.css'
 
@@ -37,17 +37,8 @@ export function MediaCardMenu({
   onDelete,
   onClose,
 }: Props) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
-    }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [onClose])
-
   return (
-    <div ref={ref} className={styles.cardMenu} onClick={(e) => e.stopPropagation()}>
+    <ResponsivePopover title={onPreview ? 'File actions' : 'Folder actions'} className={styles.cardMenu} onClose={onClose}>
       {onPreview && (
         <button type="button" className={styles.cardMenuItem} onClick={onPreview}>
           <Eye size={14} /> <span>Preview</span>
@@ -83,6 +74,6 @@ export function MediaCardMenu({
           <Trash2 size={14} /> <span>Delete</span>
         </button>
       )}
-    </div>
+    </ResponsivePopover>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { AlertCircle, FileText, Film, FolderOpen, Image, Music, Trash2, Upload, X } from 'lucide-react'
 import { Claims } from '@silo/shared/claims'
+import { useMobileLayout } from '../../utils/use-mobile-layout'
 import { Button } from '../../components/buttons/Button'
 import { MediaDrop } from './media-drop'
 import { MediaPickerDialog } from './MediaPickerDialog'
@@ -20,6 +21,7 @@ export function MediaWidget(props: any) {
   const context = registry?.formContext ?? props.formContext
   const { url, apiKey, claims, onMediaUploadPendingChange } = context || {}
 
+  const mobile = useMobileLayout()
   const locked = Boolean(disabled || readonly)
   // The widget's own drop and paste land at the library root, which only the
   // library-wide claim covers; the picker uploads into the folder it shows,
@@ -200,7 +202,7 @@ export function MediaWidget(props: any) {
             <span>
               {picker.uploading
                 ? 'Uploading…'
-                : dropEnabled
+                : dropEnabled && !mobile
                   ? 'No media file selected — drop or paste a file here'
                   : 'No media file selected'}
             </span>

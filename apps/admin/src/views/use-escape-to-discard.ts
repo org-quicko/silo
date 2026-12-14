@@ -20,7 +20,7 @@ export function useEscapeToDiscard(onDiscard: () => void, active: boolean): void
     if (!active) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"], [aria-modal="true"]')) {
+      if (typeof document !== 'undefined' && document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"]')) {
         return
       }
       latest.current()

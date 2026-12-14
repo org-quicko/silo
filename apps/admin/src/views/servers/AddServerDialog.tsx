@@ -122,6 +122,10 @@ export function AddServerDialog({ server, initialError = '', onSave, onForget, o
             </label>
             <input
               id="server-url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               type="text"
               placeholder="e.g. http://localhost:8090"
               value={url}
@@ -139,6 +143,9 @@ export function AddServerDialog({ server, initialError = '', onSave, onForget, o
               <input
                 ref={keyInput}
                 id="server-key"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 type={showKey ? 'text' : 'password'}
                 placeholder="silo_..."
                 value={apiKey}

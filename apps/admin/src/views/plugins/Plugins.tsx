@@ -137,7 +137,7 @@ export function PluginsView({
         {rescanError && <div className="banner banner-bad"><span>{rescanError}</span></div>}
         {report && <RescanResult report={report} onDismiss={() => setReport(null)} />}
 
-        <div className={`card ${styles.table}`}>
+        <div className={`card ${table.stacked} ${styles.table}`}>
           <div className={`${table.header} ${table.table}`} style={{ ['--cols' as any]: gridCols }}>
             <span>Plugin</span><span>Authority</span><span>Granted</span><span>Runtime</span><span />
           </div>
@@ -165,9 +165,9 @@ export function PluginsView({
                   </span>
                 </span>
               </div>
-              <div className={table.cell}><PluginStatePill state={plugin.state} /></div>
-              <div className={table.cell}><GrantSummary plugin={plugin} /></div>
-              <div className={table.cell}><PluginRuntimePill runtime={plugin.runtime} /></div>
+              <div data-label="Authority" className={table.cell}><PluginStatePill state={plugin.state} /></div>
+              <div data-label="Granted" className={table.cell}><GrantSummary plugin={plugin} /></div>
+              <div data-label="Runtime" className={table.cell}><PluginRuntimePill runtime={plugin.runtime} /></div>
               <div className={`${table.cell} ${styles.chevron}`}><ChevronRight size={14} /></div>
             </Link>
           ))}

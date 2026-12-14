@@ -1,0 +1,69 @@
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 16px 5px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.bar button, .close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+
+.bar button:active, .close:active { background: var(--panel-2); }
+
+.context { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.context span { color: var(--text-3); font-size: 12px; }
+.context > *, .env { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.env {
+  max-width: 48%;
+  border-radius: 6px;
+  padding: 5px 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.drawer {
+  margin: 0;
+  padding: 0;
+  height: 100dvh;
+  max-height: none;
+  width: min(360px, 92vw);
+  max-width: none;
+  border: 0;
+  color: var(--text);
+  background: var(--panel);
+  overscroll-behavior: contain;
+}
+
+.drawer[open] { animation: slide-in 180ms ease-out; }
+.drawer::backdrop { background: rgb(0 0 0 / 50%); }
+
+@keyframes slide-in {
+  from { transform: translateX(-24px); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] { animation: none; }
+}
+.close { position: absolute; top: 6px; right: 8px; z-index: 1; }
+
+/* The workspace's page-owned SmartSearch docks in the remaining space. */
+.workspace { padding-right: 62px; }
+@media (max-height: 560px) {
+  .drawer > aside { min-height: 520px; }
+}

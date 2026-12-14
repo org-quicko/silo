@@ -45,3 +45,33 @@
 .title { color: var(--text); font-size: 13.5px; font-weight: 500; }
 .subtitle { color: var(--text-3); font-family: var(--font-ui); font-size: 11px; }
 .actions { display: flex; justify-content: center; padding: 12px 8px; }
+
+:global([data-mobile]) .title { font-size: 16px; font-weight: 600; }
+:global([data-mobile]) .subtitle { font-size: 13px; }
+
+/* Settings tables carry their headings into each record on narrow screens. */
+:global([data-mobile]) .stacked .header { display: none; }
+:global([data-mobile]) .stacked .row {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 14px;
+  gap: 10px;
+}
+:global([data-mobile]) .stacked .cell {
+  padding: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:global([data-mobile]) .stacked .cell:first-child { font-weight: 600; font-size: 16px; }
+:global([data-mobile]) .stacked .cell[data-label] {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+:global([data-mobile]) .stacked .cell[data-label]::before {
+  content: attr(data-label);
+  flex: 0 0 78px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+:global([data-mobile]) .stacked .cell:last-child { flex-wrap: wrap; }

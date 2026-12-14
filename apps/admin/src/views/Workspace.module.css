@@ -18,3 +18,6 @@
   flex-direction: column;
   gap: 14px;
 }
+
+/* Positioned so the page's search can dock into MobileNavigation's bar (TopBar). */
+:global([data-mobile]) .shell { position: relative; height: 100dvh; flex-direction: column; }

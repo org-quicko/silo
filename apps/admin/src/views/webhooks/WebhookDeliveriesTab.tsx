@@ -129,7 +129,7 @@ export function WebhookDeliveriesTab({
         </div>
       )}
 
-      <div className={`card ${styles.tableWrap}`}>
+      <div className={`card ${table.stacked} ${styles.tableWrap}`}>
         <div className={`${table.header} ${table.table} ${styles.deliveryCols}`}>
           <span>Event</span>
           <span>Status</span>
@@ -147,18 +147,18 @@ export function WebhookDeliveriesTab({
           return (
             <div key={delivery.id} className={`${table.row} ${styles.deliveryCols}`}>
               <div className={`${table.cell} ${styles.mono}`}>{delivery.event}</div>
-              <div className={table.cell}>
+              <div data-label="Status" className={table.cell}>
                 <Pill tone={statusTone(delivery.status)} dot>
                   {delivery.status}
                 </Pill>
               </div>
-              <div className={`${table.cell} ${styles.mono}`}>
+              <div data-label="HTTP" className={`${table.cell} ${styles.mono}`}>
                 {delivery.last_http_status ?? '—'}
               </div>
-              <div className={table.cell}>
+              <div data-label="Attempts" className={table.cell}>
                 {delivery.attempts}/{delivery.max_attempts}
               </div>
-              <div className={styles.mutedText + ' ' + table.cell}>
+              <div data-label="Timestamp" className={styles.mutedText + ' ' + table.cell}>
                 {Formatters.shortDate(delivery.created_at)}
               </div>
               <div className={`${table.cell} ${styles.actions}`}>

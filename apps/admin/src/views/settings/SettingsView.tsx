@@ -1,3 +1,4 @@
+import { MobileNavigation } from '../shell/MobileNavigation'
 import { Claims } from '@silo/shared/claims'
 import { api } from '../../api/silo-api'
 import { router } from '../../router/router'
@@ -76,39 +77,41 @@ export function SettingsView({ server, servers, route, onUpdateServer, onDeleteS
 
   return (
     <div className={styles.container}>
-      <SettingsNav
-        serverId={serverId}
-        serverName={server.name}
-        route={route}
-        scope={scope}
-        projects={projects}
-        environments={environments}
-        loadingProjects={loadingProjects}
-        loadingEnvironments={loadingEnvironments}
-        canCreateProject={Claims.hasAnyCollectionPermission(claims, Claims.CollectionCreate)}
-        canCreateEnvironment={
-          !!scope && Claims.hasAnyCollectionPermission(claims, Claims.CollectionCreate, scope.project, scope.env)
-        }
-        onCreateProject={async (id) => {
-          await api.projects.create(url, apiKey, id)
-          await reloadProjects()
-          selectProject(id)
-        }}
-        onCreateEnvironment={async (id) => {
-          if (!scope) return
-          await api.projects.createEnvironment(url, apiKey, scope.project, id)
-          await reloadEnvironments()
-          selectEnvironment(id)
-        }}
-        onSelectProject={selectProject}
-        onSelectEnvironment={selectEnvironment}
-        onBackToWorkspace={
-          scope
-            ? () => router.navigate(Routes.collections(serverId, scope.project, scope.env))
-            : undefined
-        }
-        onBack={onBack}
-      />
+      <MobileNavigation server={server.name} scope={scope} settings>
+        <SettingsNav
+          serverId={serverId}
+          serverName={server.name}
+          route={route}
+          scope={scope}
+          projects={projects}
+          environments={environments}
+          loadingProjects={loadingProjects}
+          loadingEnvironments={loadingEnvironments}
+          canCreateProject={Claims.hasAnyCollectionPermission(claims, Claims.CollectionCreate)}
+          canCreateEnvironment={
+            !!scope && Claims.hasAnyCollectionPermission(claims, Claims.CollectionCreate, scope.project, scope.env)
+          }
+          onCreateProject={async (id) => {
+            await api.projects.create(url, apiKey, id)
+            await reloadProjects()
+            selectProject(id)
+          }}
+          onCreateEnvironment={async (id) => {
+            if (!scope) return
+            await api.projects.createEnvironment(url, apiKey, scope.project, id)
+            await reloadEnvironments()
+            selectEnvironment(id)
+          }}
+          onSelectProject={selectProject}
+          onSelectEnvironment={selectEnvironment}
+          onBackToWorkspace={
+            scope
+              ? () => router.navigate(Routes.collections(serverId, scope.project, scope.env))
+              : undefined
+          }
+          onBack={onBack}
+        />
+      </MobileNavigation>
 
       {/*
         Scope-bound pages are keyed on their scope: switching project or

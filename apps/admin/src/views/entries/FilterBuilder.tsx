@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { ResponsivePopover } from '../../components/modal/ResponsivePopover'
+import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { Button } from '../../components/buttons/Button'
 import { Segmented } from '../../components/controls/Segmented'
@@ -50,24 +51,6 @@ export function FilterBuilder({
     (draft.rows.length > 0 ? draft.rows : [FilterBuilder.blank(fields)]).map((r) => FilterBuilder.reconcile(r, fields)),
   )
   const [join, setJoin] = useState<'and' | 'or'>(draft.join)
-  const panel = useRef<HTMLDivElement>(null)
-
-  // Click-away and Esc, so the panel behaves like every other popover here.
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (panel.current && !panel.current.contains(e.target as Node)) onClose()
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
-
   const patch = (i: number, next: Partial<FilterRow>) =>
     setRows(rows.map((r, at) => (at === i ? { ...r, ...next } : r)))
 
@@ -84,7 +67,7 @@ export function FilterBuilder({
 
   if (advanced) {
     return (
-      <div className={styles.panel} ref={panel}>
+      <ResponsivePopover title="Filter entries" className={styles.panel} onClose={onClose}>
         <div className={styles.advancedHead}>This filter was not built here</div>
         <p className={styles.advancedCopy}>
           It nests, negates, or was written by hand, so the builder will not redraw it — editing it here would
@@ -99,12 +82,12 @@ export function FilterBuilder({
             Clear filter
           </Button>
         </div>
-      </div>
+      </ResponsivePopover>
     )
   }
 
   return (
-    <div className={styles.panel} ref={panel}>
+    <ResponsivePopover title="Filter entries" className={styles.panel} onClose={onClose}>
       <div className={styles.matchHead}>
         <span>Match</span>
         <Segmented
@@ -195,7 +178,7 @@ export function FilterBuilder({
           Apply
         </Button>
       </div>
-    </div>
+    </ResponsivePopover>
   )
 }
 

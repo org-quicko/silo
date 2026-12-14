@@ -1440,3 +1440,39 @@
     justify-content: flex-end;
   }
 }
+
+:global([data-mobile]) .pageHeader :global(.page-sub),
+:global([data-mobile]) .uploadZone,
+:global([data-mobile]) .quickActions { display: none; }
+:global([data-mobile]) .pageHeader :global(.head-actions) { width: 100%; }
+:global([data-mobile]) .headMenuWrap { margin-left: auto; }
+:global([data-mobile]) .headMenuButton { width: 42px; padding: 0; }
+:global([data-mobile]) .grid { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 10px; }
+:global([data-mobile]) .assetCard { min-width: 0; }
+:global([data-mobile]) .cardHead { padding: 0 0 0 10px; gap: 4px; }
+:global([data-mobile]) .cardMore { width: 42px; height: 44px; opacity: 1; }
+:global([data-mobile]) .thumb { min-height: 0; }
+:global([data-mobile]) .thumbCheckbox { opacity: 1; padding: 7px; }
+:global([data-mobile]) :is(.cardMenuItem, .filterTrigger, .filterOption, .treeRow) { min-height: 44px; font-size: 14px; }
+:global([data-mobile]) :is(.toolbar, .toolbarLeft, .selectionBar, .previewActions, .previewTitleGroup, .previewMetaBadges, .otherActions) { flex-wrap: wrap; gap: 8px; }
+:global([data-mobile]) .listHead { grid-template-columns: 44px 1fr; }
+:global([data-mobile]) .listHead > span:nth-child(n+3) { display: none; }
+:global([data-mobile]) .fileRow { grid-template-columns: 44px minmax(0, 1fr) auto; padding: 8px; }
+:global([data-mobile]) .fileRow > * { padding: 6px; }
+:global([data-mobile]) .fileRow .rowNameButton { grid-column: 2 / -1; }
+:global([data-mobile]) .fileRow > :nth-child(3) { grid-column: 2; }
+:global([data-mobile]) .fileRow .rowActions { grid-column: 1 / -1; opacity: 1; justify-content: flex-end; flex-wrap: wrap; }
+:global([data-mobile]) .fileRow .iconAction { width: 42px; padding: 0; }
+:global([data-mobile]) .previewBackdrop { padding: 0; }
+:global([data-mobile]) .previewContainer { height: 100dvh; width: 100%; border-radius: 0; }
+:global([data-mobile]) .previewHeader { padding: 10px; }
+:global([data-mobile]) .previewFooter { max-height: 18dvh; overflow: auto; }
+:global([data-mobile]) .previewActions { justify-content: space-between; }
+:global([data-mobile]) :is(.previewNavButton, .previewActionButton, .previewCloseButton) { min-width: 40px; min-height: 40px; }
+
+:global([data-mobile]) .toolbarLeft { position: relative; width: fit-content; max-width: 100%; }
+:global([data-mobile]) .filterWrap { position: static; max-width: 100%; }
+:global([data-mobile]) .filterTrigger { max-width: 100%; height: auto; overflow-wrap: anywhere; white-space: normal; }
+:global([data-mobile]) .filterMenu { width: min(320px, 100vw - 32px); max-height: min(320px, 60dvh); }
+:global([data-mobile]) .filterDateField input { min-height: 44px; }
+:global([data-mobile]) .filterClear { width: 24px; height: 24px; }

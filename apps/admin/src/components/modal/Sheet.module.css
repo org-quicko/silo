@@ -103,3 +103,8 @@
   .sheet,
   .wide { width: 100%; border-left: 0; }
 }
+
+:global([data-mobile]) .close { width: 42px; height: 42px; }
+:global([data-mobile]) .head { padding: 12px 16px; }
+:global([data-mobile]) .body { padding: 16px; overflow-wrap: anywhere; }
+:global([data-mobile]) .foot { flex-wrap: wrap; padding: 12px 16px; }

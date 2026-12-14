@@ -261,3 +261,36 @@
   .itemMain { max-width: 100%; }
   .itemSnippet { display: none; }
 }
+
+:global([data-mobile]) .wrap { height: 42px; max-width: none; min-width: 0; flex: none; background: var(--panel); }
+:global([data-mobile]) .dropdown { max-height: min(65dvh, 480px); }
+:global([data-mobile]) :is(.keycap, .enterHint, .shortcutKey) { display: none; }
+:global([data-mobile]) .item { min-height: 44px; }
+:global([data-mobile]) .clear { width: 36px; height: 40px; }
+
+.dismiss { display: none; }
+:global([data-mobile]) .engineTag { display: none; }
+:global([data-mobile]) .wrap[data-open="false"]:not(.focused) {
+  width: 44px;
+  border: 0;
+  background: transparent;
+  justify-content: center;
+}
+:global([data-mobile]) .wrap[data-open="false"]:not(.focused) .icon { width: 20px; height: 20px; }
+:global([data-mobile]) .wrap[data-open="false"]:not(.focused) input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+:global([data-mobile]) .wrap[data-open="false"]:not(.focused) :is(.clear, .chip) { display: none; }
+:global([data-mobile]) .wrap:is([data-open="true"], .focused) .dismiss {
+  display: block;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  min-height: 40px;
+  padding: 0;
+  font-size: 14px;
+}

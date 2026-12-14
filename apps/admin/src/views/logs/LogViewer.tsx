@@ -1,3 +1,4 @@
+import { useMobileLayout } from '../../utils/use-mobile-layout'
 import { ArrowDown } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { LogLine } from './log-line'
@@ -25,6 +26,7 @@ export function LogViewer({
   empty: string
   onSelect: (key: number) => void
 }) {
+  const rowHeight = useMobileLayout() ? LogWindow.TouchRowHeight : LogWindow.RowHeight
   const scroller = useRef<HTMLDivElement>(null)
   const anchor = useRef<{ key: number; offset: number } | null>(null)
   const [scrollTop, setScrollTop] = useState(0)
@@ -47,24 +49,25 @@ export function LogViewer({
       element.scrollTop = element.scrollHeight
     } else if (anchor.current) {
       const index = LogWindow.indexOfKey(lines, anchor.current.key)
-      element.scrollTop = index * LogWindow.RowHeight + anchor.current.offset
+      // Resizing from touch to desktop can shrink the row below the old offset.
+      element.scrollTop = index * rowHeight + Math.min(anchor.current.offset, rowHeight - 1)
     }
     setScrollTop(element.scrollTop)
-  }, [lines, following])
+  }, [lines, following, rowHeight])
 
   const onScroll = () => {
     const element = scroller.current
     if (!element) return
     setScrollTop(element.scrollTop)
-    setFollowing(LogWindow.atBottom(element.scrollTop, element.clientHeight, element.scrollHeight))
-    const top = Math.floor(element.scrollTop / LogWindow.RowHeight)
+    setFollowing(LogWindow.atBottom(element.scrollTop, element.clientHeight, element.scrollHeight, rowHeight))
+    const top = Math.floor(element.scrollTop / rowHeight)
     anchor.current = lines[top]
-      ? { key: lines[top].key, offset: element.scrollTop - top * LogWindow.RowHeight }
+      ? { key: lines[top].key, offset: element.scrollTop - top * rowHeight }
       : null
   }
 
-  const range = LogWindow.range(scrollTop, height, lines.length)
-  const lastInView = Math.min(lines.length, Math.ceil((scrollTop + height) / LogWindow.RowHeight))
+  const range = LogWindow.range(scrollTop, height, lines.length, rowHeight)
+  const lastInView = Math.min(lines.length, Math.ceil((scrollTop + height) / rowHeight))
   const newer = following ? 0 : lines.length - lastInView
 
   return (
@@ -80,11 +83,12 @@ export function LogViewer({
         aria-label="Server log"
         tabIndex={0}
       >
-        <div className={styles.rows} style={{ height: lines.length * LogWindow.RowHeight }}>
+        <div className={styles.rows} style={{ height: lines.length * rowHeight }}>
           {lines.slice(range.start, range.end).map((line, offset) => (
             <LogRow
               key={line.key}
               line={line}
+              rowHeight={rowHeight}
               index={range.start + offset}
               selected={line.key === selected}
               onSelect={onSelect}

@@ -9,7 +9,28 @@ React + TypeScript + Vite + RJSF (`@rjsf/core` + `@rjsf/validator-ajv8` for 2020
 
 **Design principle: minimal and clean.** No heavy component library or runtime CSS-in-JS — a small global token/reset/primitives foundation, colocated CSS Modules, shared React visual primitives, and a custom minimal RJSF theme. No dashboard chrome, no charts, fast first load.
 
-**Layout:** a server manager, then a two-pane shell, with settings as a second two-pane shell of its own:
+**Layout.** The server manager leads to the workspace. On wide desktops
+both the workspace and settings have two panes. Mobile user agents, touch
+iPads reporting a Mac user agent, and viewports below 960 CSS pixels use
+the same routes, permissions, forms and store with a touch layout. Rotating
+a phone keeps this layout. Resizing a desktop window across the breakpoint
+moves navigation into a drawer while keeping the active editor mounted.
+
+Settings and the schema and entry editors load on first use so list views
+can skip downloading the form engine and code editor. Each editor has its
+own Suspense boundary, so the sidebar and drawer stay up while one loads.
+Every editable renders at 16px in the touch layout, including the
+`contenteditable` string fields and CodeMirror, because mobile Safari zooms
+into a smaller one when it takes focus. Single-line string fields wrap there
+rather than scrolling sideways, so the whole value shows and a vertical swipe
+over one cannot drift it sideways; Enter still adds no line.
+Mobile lists defer cell rendering and media lookups until a record expands.
+The sort selector uses the same paths as the desktop table. Filters, row
+actions and field selection open in bottom sheets. While a drawer, sheet or
+dialog is open, a drag it cannot scroll does not bounce the page behind it;
+the rest of the time the page keeps its overscroll, so pull-to-refresh works.
+Log virtualization uses the touch row height for both rendering and scroll
+anchoring.
 
 **AI assistants:** **Settings > AI assistants** is a short, action-first ledger
 page. It selects a client and uses the saved connection's current key directly;
@@ -344,7 +365,10 @@ of truth and the DOM is a rendering of it**: a chip contributes `{{NAME}}` to
 the value no matter what it displays, `<br>` and block boundaries become
 newlines so the stored string does not depend on which one the browser chose,
 and a single-line field strips newlines the way an `<input>` cannot hold one.
-The surface is **uncontrolled between renders** — React writes the DOM only when
+That strip runs on blur too, so a string whose stored value already holds a
+line break (written through the API or an import) gets the multi-line field
+instead: `BaseInputTemplate` latches it for the field's life, so merely visiting
+the field cannot rewrite the value as one line. The surface is **uncontrolled between renders** — React writes the DOM only when
 the incoming value differs from what the field last emitted, because
 re-rendering on every keystroke is what makes a `contenteditable` lose the
 caret — and the one case that genuinely needs a mid-typing re-render, a

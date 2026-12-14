@@ -67,3 +67,7 @@
   cursor: not-allowed;
   opacity: 0.4;
 }
+
+:global([data-mobile]) .pagination { flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px; }
+:global([data-mobile]) .arrow { width: 42px; height: 42px; }
+:global([data-mobile]) .pageSizeSelect { min-height: 40px; }

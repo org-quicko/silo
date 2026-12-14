@@ -211,7 +211,7 @@ export function MediaContents({
   return (
     <>
       <div className="card">
-        <div className={`${table.header} ${table.table}`} style={{ ['--cols' as any]: listCols }}>
+        <div className={`${table.header} ${table.table} ${styles.listHead}`} style={{ ['--cols' as any]: listCols }}>
           <span className={styles.checkboxCell}>
             <Checkbox
               checked={pageSelected}

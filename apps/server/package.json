@@ -14,7 +14,7 @@
     "@silo/shared": "workspace:*",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "hono": "^4.13.23",
+    "hono": "^4.13.27",
     "semver": "^7.8.6",
     "tar": "^7.5.24",
     "ulidx": "^2.4.1"

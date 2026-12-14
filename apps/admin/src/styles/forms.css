@@ -36,3 +36,16 @@ select.input {
 .field-hint { color: var(--text-3); font-family: var(--font-ui); font-size: 10.5px; }
 .field-hint.warn { color: var(--warn); }
 .field-error { display: flex; align-items: center; gap: 6px; color: var(--bad); font-size: 12px; }
+
+/* Mobile Safari zooms into any editable under 16px when it takes focus. That
+   covers the `contenteditable` string fields and CodeMirror, not only inputs. */
+[data-mobile] body :is(input, textarea, select, [contenteditable='true']):not([type=checkbox], [type=radio]) {
+  font-size: 16px;
+}
+[data-mobile] body :is(input, textarea, select):not([type=checkbox], [type=radio]) {
+  min-width: 0;
+  max-width: 100%;
+}
+[data-mobile] .input { min-height: 44px; }
+[data-mobile] .field-label-row { flex-wrap: wrap; }
+[data-mobile] .field { min-width: 0; overflow-wrap: anywhere; }

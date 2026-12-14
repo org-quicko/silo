@@ -1,3 +1,4 @@
+import { useMobileLayout } from '../../utils/use-mobile-layout'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChartPie, FolderPlus, FolderUp, LayoutGrid, List, MoreVertical, Plus, Settings, Trash2 } from 'lucide-react'
 import { Claims } from '@silo/shared/claims'
@@ -104,6 +105,7 @@ export function MediaLibraryView({
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [creatingFolderBusy, setCreatingFolderBusy] = useState(false)
   const [creatingFolderError, setCreatingFolderError] = useState('')
+  const mobile = useMobileLayout()
   const [headMenuOpen, setHeadMenuOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
   const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null)
@@ -255,9 +257,11 @@ export function MediaLibraryView({
                 <Button variant="secondary" onClick={openNewFolder}>
                   <FolderPlus size={14} /> New folder
                 </Button>
-                <Button variant="secondary" onClick={browseFolder} disabled={library.uploading}>
-                  <FolderUp size={14} /> Upload folder
-                </Button>
+                {!mobile && (
+                  <Button variant="secondary" onClick={browseFolder} disabled={library.uploading}>
+                    <FolderUp size={14} /> Upload folder
+                  </Button>
+                )}
                 <Button variant="primary" onClick={browse} disabled={library.uploading}>
                   <Plus size={14} /> {uploadLabel}
                 </Button>
@@ -275,6 +279,19 @@ export function MediaLibraryView({
               </Button>
               {headMenuOpen && (
                 <div className={styles.headMenu}>
+                  {mobile && canUpload && (
+                    <button
+                      type="button"
+                      className={styles.cardMenuItem}
+                      disabled={library.uploading}
+                      onClick={() => {
+                        setHeadMenuOpen(false)
+                        browseFolder()
+                      }}
+                    >
+                      <FolderUp size={16} /> Upload folder
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={styles.cardMenuItem}
@@ -343,8 +360,8 @@ export function MediaLibraryView({
             onChange={changeView}
             variant="compact"
             options={[
-              { value: 'grid', label: <LayoutGrid size={14} /> },
-              { value: 'list', label: <List size={14} /> },
+              { value: 'grid', label: <LayoutGrid size={14} aria-label="Grid view" /> },
+              { value: 'list', label: <List size={14} aria-label="List view" /> },
             ]}
           />
         </div>

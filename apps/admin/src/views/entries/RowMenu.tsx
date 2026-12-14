@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { ResponsivePopover } from '../../components/modal/ResponsivePopover'
 import { Pencil, Trash2 } from 'lucide-react'
 import styles from './RowMenu.module.css'
 
@@ -15,16 +15,8 @@ export function RowMenu({
   canEdit: boolean
   canDelete: boolean
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
-    }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [onClose])
   return (
-    <div ref={ref} className={styles.menu}>
+    <ResponsivePopover title="Entry actions" className={styles.menu} onClose={onClose}>
       <button className={styles.item} onClick={onEdit}>
         <Pencil size={14} /> <span className={styles.label}>{canEdit ? 'Edit' : 'View'}</span>
       </button>
@@ -33,6 +25,6 @@ export function RowMenu({
           <Trash2 size={14} /> <span className={styles.label}>Delete</span>
         </button>
       )}
-    </div>
+    </ResponsivePopover>
   )
 }

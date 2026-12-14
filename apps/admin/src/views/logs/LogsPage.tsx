@@ -10,6 +10,8 @@ import { LogDownload } from './log-download'
 import type { LogLevelFilter } from './log-level-filter'
 import { LogLines } from './log-lines'
 import { LogStatusPill } from './LogStatusPill'
+import { useMobileLayout } from '../../utils/use-mobile-layout'
+import { Modal } from '../../components/modal/Modal'
 import { LogViewer } from './LogViewer'
 import { LogWindow } from './log-window'
 import { LogsBufferNote } from './LogsBufferNote'
@@ -28,6 +30,7 @@ export function LogsPage({ server, claims }: { server: Server; claims: string[] 
   // list means "not known yet" rather than "holds nothing".
   const sessionKnown = claims.length > 0
   const canRead = Claims.has(claims, Claims.LogsRead)
+  const mobile = useMobileLayout()
   const [level, setLevel] = useState<LogLevelFilter>('all')
   const [paused, setPaused] = useState(false)
   const [query, setQuery] = useState('')
@@ -48,6 +51,8 @@ export function LogsPage({ server, claims }: { server: Server; claims: string[] 
     : stream.status === 'live'
       ? 'Nothing logged yet. New lines appear here as the server writes them.'
       : 'Waiting for the server…'
+
+  const detail = selectedRecord && <LogDetail record={selectedRecord} onClose={() => setSelected(null)} />
 
   return (
     <>
@@ -99,7 +104,7 @@ export function LogsPage({ server, claims }: { server: Server; claims: string[] 
               empty={empty}
               onSelect={(key) => setSelected((current) => (current === key ? null : key))}
             />
-            {selectedRecord && <LogDetail record={selectedRecord} onClose={() => setSelected(null)} />}
+            {mobile && detail ? <Modal onClose={() => setSelected(null)}>{detail}</Modal> : detail}
           </>
         )}
       </div>

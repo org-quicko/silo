@@ -1,4 +1,6 @@
-import { MoreHorizontal } from 'lucide-react'
+import { useMobileLayout } from '../../utils/use-mobile-layout'
+import { ColumnLabel } from './column-label'
+import { ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Formatters } from '../../utils/formatters'
 import type { Entry } from '../../api/types/entry'
@@ -28,6 +30,8 @@ export function EntriesTable({
   widths,
   onResizeColumn,
   onResetColumn,
+  expandedId,
+  onExpand,
   mediaById,
   baseUrl,
   snippets,
@@ -53,6 +57,8 @@ export function EntriesTable({
   widths: Record<string, number>
   onResizeColumn: (name: string, width: number) => void
   onResetColumn: (name: string) => void
+  expandedId: string | null
+  onExpand: (id: string | null) => void
   mediaById: Record<string, MediaAsset>
   baseUrl?: string
   snippets: Record<string, SearchSnippet[]>
@@ -74,6 +80,7 @@ export function EntriesTable({
    *  rather than leaving it looking like a second, separate panel. */
   pagination?: ReactNode
 }) {
+  const mobile = useMobileLayout()
   const label = (e: Entry) => EntryLabels.of(e, primary, schema)
   // The id is the fallback title as well as the default subtitle, and an entry
   // with nothing nameable in it would otherwise print it on both lines.
@@ -93,10 +100,9 @@ export function EntriesTable({
   // frame. The label column and `Updated` are two of the data columns a width
   // has to be left for.
   const card = useRef<HTMLDivElement>(null)
-  // The cursor row is the focused element, so moving the cursor moves focus:
-  // the browser scrolls it into view and a screen reader reads the row it lands
-  // on, neither of which a painted-on highlight would do.
-  const cursorRow = useRef<HTMLDivElement>(null)
+  // Focus the primary button so the browser scrolls the row into view and
+  // screen readers announce it. Details and actions remain separate controls.
+  const cursorRow = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (cursor !== null) cursorRow.current?.focus()
   }, [cursor])
@@ -111,41 +117,58 @@ export function EntriesTable({
 
   return (
     <div className="card" ref={card} style={{ ['--cols' as any]: ColumnWidths.template(extra, widths) }}>
-      <EntriesTableHead
-        primary={primary}
-        extra={extra}
-        numeric={numeric}
-        sortIcon={sortIcon}
-        onToggleSort={onToggleSort}
-        resize={resize}
-      />
+      {!mobile && (
+        <EntriesTableHead
+          primary={primary}
+          extra={extra}
+          numeric={numeric}
+          sortIcon={sortIcon}
+          onToggleSort={onToggleSort}
+          resize={resize}
+        />
+      )}
 
       {entries.map((e, index) => (
         <div
           key={e.id}
-          ref={index === cursor ? cursorRow : undefined}
-          className={`${table.row} ${table.clickable} ${index === cursor ? styles.rowCursor : ''}`}
-          role="button"
-          aria-label={label(e)}
-          // Roving: one row is in the tab order, so Tab reaches the table and
-          // then the arrows move inside it rather than through fifty stops.
-          tabIndex={index === (cursor ?? 0) ? 0 : -1}
-          onFocus={() => onCursorChange(index)}
+          className={`${mobile ? styles.mobileRow : table.row} ${table.clickable} ${index === cursor ? styles.rowCursor : ''}`}
           onClick={() => onEditEntry(e)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return
-            event.preventDefault()
-            onEditEntry(e)
-          }}
         >
-          <div className={table.cell}>
-            <div className={table.primary}>
+          <button
+            type="button"
+            ref={index === cursor ? cursorRow : undefined}
+            className={`${table.cell} ${styles.openEntry}`}
+            aria-label={label(e)}
+            // The list has one keyboard cursor. Arrow keys move it between entries.
+            tabIndex={index === (cursor ?? 0) ? 0 : -1}
+            onFocus={() => onCursorChange(index)}
+          >
+            <span className={table.primary}>
               <span className={table.title}>{label(e)}</span>
               <span className={table.subtitle}>{subtitle(e)}</span>
               <Snippets snippets={snippets[e.id]} />
+            </span>
+          </button>
+          {mobile && extra.length > 0 && (
+            <div className={styles.fields} onClick={(event) => event.stopPropagation()}>
+              <button
+                type="button"
+                aria-label={`Details for ${label(e)}`}
+                aria-expanded={expandedId === e.id}
+                onClick={() => onExpand(expandedId === e.id ? null : e.id)}
+              >
+                {expandedId === e.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                Details
+              </button>
+              {expandedId === e.id && extra.map((name) => (
+                <div key={name}>
+                  <span>{ColumnLabel.of(name)}</span>
+                  <CellValue schema={schema} name={name} value={e.data?.[name]} mediaById={mediaById} baseUrl={baseUrl} />
+                </div>
+              ))}
             </div>
-          </div>
-          {extra.map((c) => (
+          )}
+          {!mobile && extra.map((c) => (
             <div key={c} className={`${table.cell} ${numeric.has(c) ? styles.numericCell : ''}`}>
               <CellValue schema={schema} name={c} value={e.data?.[c]} mediaById={mediaById} baseUrl={baseUrl} />
             </div>
@@ -154,6 +177,8 @@ export function EntriesTable({
           <div className={`${table.actions} ${styles.menuCell}`} onClick={(evt) => evt.stopPropagation()}>
             <button
               className={styles.menuButton}
+              aria-label={`Actions for ${label(e)}`}
+              aria-expanded={menuId === e.id}
               onClick={(evt) => {
                 evt.stopPropagation()
                 onMenuToggle(menuId === e.id ? null : e.id)

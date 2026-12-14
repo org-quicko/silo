@@ -1,5 +1,6 @@
+import { useMobileLayout } from '../../utils/use-mobile-layout'
 import { useState } from 'react'
-import CodeMirror from '@uiw/react-codemirror'
+import CodeMirror, { EditorView } from '@uiw/react-codemirror'
 import { AlertCircle, BookOpen, Check } from 'lucide-react'
 import type { Claim } from '@silo/shared/claim'
 import { Button } from '../../components/buttons/Button'
@@ -8,6 +9,8 @@ import { ClaimReference } from './ClaimReference'
 import { PatternPreview } from './PatternPreview'
 import type { ScopeCatalog } from './use-scope-catalog'
 import styles from './KeyForm.module.css'
+
+const touchExtensions = [EditorView.lineWrapping]
 
 interface Props {
   text: string
@@ -25,6 +28,7 @@ interface Props {
  * a closed vocabulary is only usable if the vocabulary is one click away.
  */
 export function CustomTab({ text, parsed, catalog, onChange }: Props) {
+  const mobile = useMobileLayout()
   const [referenceOpen, setReferenceOpen] = useState(false)
   const mode = useThemeMode()
   const valid = !parsed.error
@@ -45,6 +49,7 @@ export function CustomTab({ text, parsed, catalog, onChange }: Props) {
         <CodeMirror
           value={text}
           height="260px"
+          extensions={mobile ? touchExtensions : undefined}
           theme={mode}
           basicSetup={{ lineNumbers: true, foldGutter: false, autocompletion: false }}
           onChange={onChange}

@@ -1,3 +1,4 @@
+import { useMobileLayout } from '../../utils/use-mobile-layout'
 import { Trash2 } from 'lucide-react'
 import type { Entry } from '../../api/types/entry'
 import type { SessionInfo } from '../../api/types/session-info'
@@ -39,43 +40,62 @@ export function EntrySystemRail({
 }: Props) {
   const displayedRev = baselineRev ?? entry?.rev
 
+  const mobile = useMobileLayout()
+  const metadata = entry ? (
+    <div className={styles.group}>
+      <span className={styles.label}>SYSTEM</span>
+      <SystemRow name="id" value={entry.id} copy={entry.id} copyLabel="Copy entry id" />
+      <SystemRow
+        name="created"
+        value={Formatters.fullDateTime(entry.created_at)}
+        copy={entry.created_at}
+        copyLabel="Copy created timestamp"
+        hint={entry.created_at}
+      />
+      <SystemRow
+        name="updated"
+        value={Formatters.fullDateTime(entry.updated_at)}
+        copy={entry.updated_at}
+        copyLabel="Copy updated timestamp"
+        hint={`${entry.updated_at} (${Formatters.relativeTime(entry.updated_at)})`}
+      />
+      <SystemRow
+        name="revision"
+        value={`v${displayedRev}`}
+        copy={String(displayedRev)}
+        copyLabel="Copy revision number"
+      />
+    </div>
+  ) : (
+    <div className={styles.group}>
+      <span className={styles.label}>NEW ENTRY</span>
+      <p className={`${styles.caption} ${styles.captionLeft}`}>
+        Fields are generated from the <b>{collectionName}</b> schema. silo validates on save; the id,
+        revision, and timestamps are assigned automatically.
+      </p>
+    </div>
+  )
+  const deletion = entry && canDelete && (
+    <>
+      <Button type="button" variant="dangerGhost" disabled={saving} onClick={onDelete}>
+        <Trash2 size={14} /> Delete entry
+      </Button>
+      <span className={styles.caption}>
+        Deleting removes the row and bumps the collection revision.{' '}
+        {TrashCopy.reassurance(session)}
+      </span>
+    </>
+  )
+
   return (
     <div className={styles.rail}>
-      {entry ? (
-        <div className={styles.group}>
-          <span className={styles.label}>SYSTEM</span>
-          <SystemRow name="id" value={entry.id} copy={entry.id} copyLabel="Copy entry id" />
-          <SystemRow
-            name="created"
-            value={Formatters.fullDateTime(entry.created_at)}
-            copy={entry.created_at}
-            copyLabel="Copy created timestamp"
-            hint={entry.created_at}
-          />
-          <SystemRow
-            name="updated"
-            value={Formatters.fullDateTime(entry.updated_at)}
-            copy={entry.updated_at}
-            copyLabel="Copy updated timestamp"
-            hint={`${entry.updated_at} (${Formatters.relativeTime(entry.updated_at)})`}
-          />
-          <SystemRow
-            name="revision"
-            value={`v${displayedRev}`}
-            copy={String(displayedRev)}
-            copyLabel="Copy revision number"
-          />
-        </div>
-      ) : (
-        <div className={styles.group}>
-          <span className={styles.label}>NEW ENTRY</span>
-          <p className={`${styles.caption} ${styles.captionLeft}`}>
-            Fields are generated from the <b>{collectionName}</b> schema. silo validates on save; the id,
-            revision, and timestamps are assigned automatically.
-          </p>
-        </div>
-      )}
-
+      {mobile ? (
+        <details className={styles.details}>
+          <summary>Entry details</summary>
+          {metadata}
+          {deletion}
+        </details>
+      ) : metadata}
       <div className={styles.divider} />
       <div className={styles.actions}>
         {dirty && (
@@ -91,17 +111,7 @@ export function EntrySystemRail({
         <Button type="button" variant="secondary" disabled={saving} onClick={onDiscard}>
           Discard
         </Button>
-        {entry && canDelete && (
-          <>
-            <Button type="button" variant="dangerGhost" disabled={saving} onClick={onDelete}>
-              <Trash2 size={14} /> Delete entry
-            </Button>
-            <span className={styles.caption}>
-              Deleting removes the row and bumps the collection revision.{' '}
-              {TrashCopy.reassurance(session)}
-            </span>
-          </>
-        )}
+        {!mobile && deletion}
       </div>
     </div>
   )

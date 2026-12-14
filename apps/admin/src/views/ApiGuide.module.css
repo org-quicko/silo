@@ -119,3 +119,8 @@
 .string { color: var(--ok); }
 .closeAction { flex: none; margin-left: auto; }
 .titleBlock { display: flex; flex-direction: column; gap: 3px; }
+
+:global([data-mobile]) .endpoint { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 12px 4px; }
+:global([data-mobile]) .path { grid-column: 1 / -1; grid-row: 2; }
+:global([data-mobile]) :is(.header, .codeHeader) { flex-wrap: wrap; gap: 8px; padding: 14px; }
+:global([data-mobile]) .code { white-space: pre-wrap; overflow-wrap: anywhere; }

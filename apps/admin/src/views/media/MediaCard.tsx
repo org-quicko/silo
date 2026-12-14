@@ -63,7 +63,7 @@ export function MediaCard({
       aria-label={selected ? `${asset.filename}, selected` : asset.filename}
       onClick={handleCardClick}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') handleCardClick()
+        if (e.target === e.currentTarget && e.key === 'Enter') handleCardClick()
       }}
       onDragStart={onDragStart}
     >

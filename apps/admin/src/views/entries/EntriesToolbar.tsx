@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Search, X } from 'lucide-react'
+import { JsonPath } from '@silo/shared/json-path'
+import { useMobileLayout } from '../../utils/use-mobile-layout'
 import { Button } from '../../components/buttons/Button'
 import { FilterModel, type FilterDraft } from '../../query/filter-model'
 import { PathLabel } from '../../query/path-label'
+import { ColumnLabel } from './column-label'
 import { ColumnsMenu } from './ColumnsMenu'
 import { FilterBuilder } from './FilterBuilder'
 import { FilterChips } from './FilterChips'
@@ -29,6 +32,8 @@ interface Props {
   onRemoveRow: (index: number) => void
   onApplyFilter: (draft: FilterDraft) => void
 
+  primary: string | null
+  onToggleSort: (path: string) => void
   sort: string | null
   desc: boolean
   onClearSort: () => void
@@ -56,6 +61,8 @@ export function EntriesToolbar({
   onEditRow,
   onRemoveRow,
   onApplyFilter,
+  primary,
+  onToggleSort,
   sort,
   desc,
   onClearSort,
@@ -66,6 +73,13 @@ export function EntriesToolbar({
   onCloseColumns,
   onChangeColumns,
 }: Props) {
+  const mobile = useMobileLayout()
+  const sortPaths = mobile ? new Set([
+    JsonPath.UpdatedAt,
+    ...(primary ? [JsonPath.dataField(primary)] : []),
+    ...eligibleColumns.map((name) => JsonPath.dataField(name)),
+    ...(sort ? [sort] : []),
+  ]) : null
   const [draftSearch, setDraftSearch] = useState(search)
   const [prevSearch, setPrevSearch] = useState(search)
   const timerRef = useRef<number | null>(null)
@@ -183,7 +197,28 @@ export function EntriesToolbar({
         )}
       </div>
 
-      {sort && (
+      {sortPaths && (
+        <div className={styles.sort}>
+          <select
+            aria-label="Sort entries by"
+            value={sort ?? ''}
+            onChange={(event) => event.target.value ? onToggleSort(event.target.value) : onClearSort()}
+          >
+            <option value="">{sort ? 'Default order' : 'Sort by'}</option>
+            {[...sortPaths].map((path) => (
+              <option key={path} value={path}>
+                {path === JsonPath.UpdatedAt ? 'Updated' : ColumnLabel.of(PathLabel.of(path))}
+              </option>
+            ))}
+          </select>
+          {sort && (
+            <Button variant="secondary" aria-label={desc ? 'Sort ascending' : 'Sort descending'} onClick={() => onToggleSort(sort)}>
+              {desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+            </Button>
+          )}
+        </div>
+      )}
+      {!mobile && sort && (
         <Button
           variant="secondary"
           size="sm"
@@ -198,7 +233,7 @@ export function EntriesToolbar({
 
       <div className={styles.filterAnchor}>
         <Button variant="secondary" size="sm" onClick={onToggleColumns}>
-          Columns {selectedColumns.length + 2}/{eligibleColumns.length + 2}
+          {mobile ? 'Fields' : `Columns ${selectedColumns.length + 2}/${eligibleColumns.length + 2}`}
         </Button>
         {showColumns && (
           <ColumnsMenu
