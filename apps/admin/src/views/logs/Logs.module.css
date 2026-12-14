@@ -207,3 +207,20 @@
   .toolbar .search { flex: 1 1 100%; }
   .time { display: none; }
 }
+
+:global([data-mobile]) .row:not(.marker) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+:global([data-mobile]) .row .time { display: inline; font-size: 11px; }
+:global([data-mobile]) .row .text { grid-column: 1 / -1; }
+:global([data-mobile]) .marker { white-space: normal; }
+:global([data-mobile]) .toolbar .search input { height: 42px; }
+:global([data-mobile]) .iconButton { width: 42px; height: 42px; }
+:global([data-mobile]) .detail { margin: 0; border: 0; }
+:global([data-mobile]) .detailBody { max-height: 65dvh; }
+:global([data-mobile]) .newer { min-height: 40px; }
+:global([data-mobile]) .viewer { min-height: 240px; }

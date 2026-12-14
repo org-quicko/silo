@@ -346,7 +346,7 @@ export function SmartSearch({
   let index = -1
 
   return (
-    <div ref={wrapRef} className={`${styles.wrap} ${focused ? styles.focused : ''}`}>
+    <div ref={wrapRef} data-open={isOpen} className={`${styles.wrap} ${focused ? styles.focused : ''}`}>
       <Search size={15} className={styles.icon} />
       {chip && (
         <span className={styles.chip} title={chip}>
@@ -377,6 +377,19 @@ export function SmartSearch({
       ) : (
         <span className={styles.keycap}>{PlatformKeys.command()}K</span>
       )}
+
+      <button
+        type="button"
+        className={styles.dismiss}
+        aria-label="Close search"
+        onClick={() => {
+          setIsOpen(false)
+          setMention(null)
+          inputRef.current?.blur()
+        }}
+      >
+        Done
+      </button>
 
       {mention ? (
         <ScopeSuggest

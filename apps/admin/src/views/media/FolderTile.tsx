@@ -79,7 +79,7 @@ export function FolderTile({
       aria-label={`Open folder ${name}, ${count}`}
       onClick={onOpen}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') onOpen()
+        if (e.target === e.currentTarget && e.key === 'Enter') onOpen()
       }}
       onDragStart={onDragStart}
       onDragOver={handleDragOver}

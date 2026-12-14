@@ -215,3 +215,9 @@
   font-family: var(--font-ui);
   font-size: 11px;
 }
+
+:global([data-mobile]) .navColumn { height: 100%; width: 100%; min-width: 0; }
+:global([data-mobile]) .navHeader { padding-right: 56px; flex: none; }
+:global([data-mobile]) .scroll { overscroll-behavior-y: contain; }
+:global([data-mobile]) .navItem, :global([data-mobile]) .row { min-height: 44px; }
+:global([data-mobile]) .disclosure { width: 44px; height: 44px; }

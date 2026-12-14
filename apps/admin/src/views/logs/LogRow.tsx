@@ -1,7 +1,6 @@
 import { memo } from 'react'
 import { LogFormat } from './log-format'
 import type { LogLine } from './log-line'
-import { LogWindow } from './log-window'
 import styles from './Logs.module.css'
 
 /**
@@ -12,15 +11,17 @@ import styles from './Logs.module.css'
 export const LogRow = memo(function LogRow({
   line,
   index,
+  rowHeight,
   selected,
   onSelect,
 }: {
   line: LogLine
   index: number
+  rowHeight: number
   selected: boolean
   onSelect: (key: number) => void
 }) {
-  const style = { top: index * LogWindow.RowHeight, height: LogWindow.RowHeight }
+  const style = { top: index * rowHeight, height: rowHeight }
 
   if (line.kind === 'gap') {
     return (

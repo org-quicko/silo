@@ -116,14 +116,10 @@
    not a column: it opts back out of the single-line clipping. */
 .noResults { padding: 40px 16px; color: var(--text-3); text-align: center; white-space: normal; }
 
-/* The row the keyboard is on. It is also the focused element, so this is the
-   focus indicator and there is no second ring on top of it. */
+/* The row the keyboard is on. Its open button holds focus, so this tint is the
+   focus indicator and there is no second ring on top of it (`.openEntry`). */
 .rowCursor { background: color-mix(in oklab, var(--accent) 11%, transparent); }
 .rowCursor:hover { background: color-mix(in oklab, var(--accent) 15%, transparent); }
-/* The tint alone is the focus indicator; the UA ring on top of it is a
-   second, louder one saying the same thing. */
-.rowCursor:focus,
-.rowCursor:focus-visible { outline: none; }
 
 /* ---- search and filter (P3) ---- */
 
@@ -157,3 +153,58 @@
 .snippetPath { flex: none; color: var(--text-3); font-family: var(--font-ui); font-size: 10.5px; }
 .snippetText { overflow: hidden; color: var(--text-2); font-size: 11.5px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .snippetMatch { border-radius: 3px; background: var(--accent-soft); color: var(--text); font-weight: 600; }
+
+.mobileRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 6px 6px 14px;
+  align-items: center;
+}
+.openEntry { border: 0; background: transparent; text-align: left; cursor: pointer; }
+.openEntry:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rowCursor .openEntry:focus-visible { outline: none; }
+.mobileRow .openEntry { padding: 0; grid-column: 1; min-height: 44px; }
+.mobileRow .menuCell { grid-column: 2; grid-row: 1; padding: 0; }
+.mobileRow .menuButton { width: 44px; height: 44px; }
+.mobileRow .relativeTime { grid-column: 1; grid-row: 2; align-self: start; padding: 10px 0; color: var(--text-3); }
+.fields { grid-column: 1 / -1; grid-row: 2; display: grid; min-width: 0; pointer-events: none; }
+.fields > * { pointer-events: auto; }
+.fields button {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  min-height: 40px;
+  color: var(--text-2);
+  border: 0;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fields > div { display: grid; grid-template-columns: 35% minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-size: 13px; }
+.fields > div > span:first-child { color: var(--text-3); }
+.sort { display: flex; flex: 1 1 94px; min-width: 0; gap: 4px; }
+.sort select {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text-2);
+}
+:global([data-mobile]) .toolbar { gap: 8px; }
+:global([data-mobile]) .toolbarSpacer { display: none; }
+:global([data-mobile]) .searchBox { flex-basis: 100%; height: 44px; }
+:global([data-mobile]) .searchClear { width: 40px; height: 40px; }
+:global([data-mobile]) .filterAnchor { max-width: 100%; }
+:global([data-mobile]) .empty { padding: 34px 14px; overflow-wrap: anywhere; }
+:global([data-mobile]) :is(.apiHint, .emptyActions) { max-width: 100%; flex-wrap: wrap; }
+
+@media (min-width: 660px) {
+  :global([data-mobile]) .searchBox { flex: 1 1 220px; }
+  :global([data-mobile]) .sort { max-width: 240px; }
+}

@@ -1,3 +1,4 @@
+import { Filter, type FilterNode } from '@org-quicko/silo-client'
 import { EntryMapper } from '../entry-mapper'
 import type { Entry } from '../types/entry'
 import type { EntryQuery } from '../types/entry-query'
@@ -40,7 +41,7 @@ export class EntriesApi {
         limit: query.limit,
         offset: query.offset,
         sort: query.sort,
-        where: query.filter as any,
+        where: query.filter ? Filter.raw(query.filter as FilterNode) : undefined,
       },
       { variables: 'raw' },
     )

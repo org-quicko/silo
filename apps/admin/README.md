@@ -117,6 +117,23 @@ reasons behind the shapes are in
   owning `.tsx`, and globals stay in `src/styles/`. Run `bun run lint` after any
   styling change.
 
+## Checking mobile layouts
+
+Open the same URL on a phone or in a window narrower than 960 CSS pixels.
+Mobile user agents keep the touch layout when rotated. A desktop window
+switches at the breakpoint without reloading. Use a disposable instance
+with a few entries for the following checks.
+
+- Pick a server, project and environment. Open a different collection from
+  the drawer, filter without typing search text, reverse a sort, expand an
+  entry and open it. Returning should restore the query and scroll position.
+- Type into a field and resize through the breakpoint. The draft should
+  survive. Try navigating away, choose **Keep editing**, attach a file in
+  the media picker and save. Move a test entry to trash and restore it.
+- Check settings with a restricted key as well as a full-access key.
+  Inspect a delivery and a log record, then return to the workspace.
+  Verify that the key’s permissions apply at both widths.
+
 ## The shared package
 
 Rules both the server and this app must agree on live in `@silo/shared`

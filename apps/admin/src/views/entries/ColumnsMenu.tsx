@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { ResponsivePopover } from '../../components/modal/ResponsivePopover'
 import { Columns } from './columns'
 import styles from './ColumnsMenu.module.css'
 
@@ -19,23 +19,6 @@ export function ColumnsMenu({
   onChange: (next: string[]) => void
   onClose: () => void
 }) {
-  const panel = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (panel.current && !panel.current.contains(e.target as Node)) onClose()
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
-
   // The same ceiling `Columns.parse` enforces when reading the URL back. Held
   // here too, or the picker would accept a seventh column and silently drop it
   // on the next load.
@@ -49,7 +32,7 @@ export function ColumnsMenu({
   }
 
   return (
-    <div className={styles.panel} ref={panel}>
+    <ResponsivePopover title="Visible fields" className={styles.panel} onClose={onClose}>
       <div className={styles.head}>
         Columns
         <span className={styles.count}>
@@ -69,6 +52,6 @@ export function ColumnsMenu({
         {fields.length === 0 && <span className={styles.empty}>No other fields on this schema.</span>}
       </div>
       {full && <div className={styles.note}>Turn one off to add another.</div>}
-    </div>
+    </ResponsivePopover>
   )
 }

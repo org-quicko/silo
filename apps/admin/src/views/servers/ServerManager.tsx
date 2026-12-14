@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Plus, X } from 'lucide-react'
+import { useMobileLayout } from '../../utils/use-mobile-layout'
+import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react'
 import { SiloMark } from '../../components/brand/SiloMark'
 import { Button } from '../../components/buttons/Button'
 import { AddServerDialog } from './AddServerDialog'
@@ -63,6 +64,8 @@ export function ServerManager({
     env: initialEnv ?? null,
   })
   const [addingServer, setAddingServer] = useState(false)
+  const mobile = useMobileLayout()
+  const step = !browser.server ? 'server' : !browser.project ? 'project' : 'environment'
   const refused = browser.refusedServer
   const dialogOpen = addingServer || refused !== null
 
@@ -122,44 +125,65 @@ export function ServerManager({
         </div>
       )}
 
+      {mobile && browser.server && (
+        <button
+          type="button"
+          className={styles.previous}
+          onClick={() => {
+            if (browser.project && browser.serverId) browser.selectServer(browser.serverId)
+            else browser.setServerId(null)
+          }}
+        >
+          <ArrowLeft size={18} />
+          {browser.project ? 'Projects' : 'Servers'}
+          <span>{browser.project ?? browser.server.name}</span>
+        </button>
+      )}
+
       <BrowserColumns>
-        <ServerColumn
-          servers={servers}
-          selectedId={browser.serverId}
-          onSelect={browser.selectServer}
-          onOpenStatus={onOpenStatus}
-        />
-        <ProjectColumn
-          key={browser.serverId}
-          serverId={browser.serverId}
-          projects={browser.projects}
-          selected={browser.project}
-          loading={browser.loadingProjects}
-          onSelect={browser.selectProject}
-          onCreate={browser.createProject}
-          onOpenSettings={(project) =>
-            browser.serverId && onOpenProjectSettings(browser.serverId, project)
-          }
-        />
-        <EnvironmentColumn
-          key={JSON.stringify([browser.serverId, browser.project])}
-          serverId={browser.serverId}
-          project={browser.project}
-          environments={browser.environments}
-          selected={browser.env}
-          loading={browser.loadingEnvironments}
-          onSelect={browser.selectEnv}
-          onCreate={browser.createEnvironment}
-          onActivate={connect}
-          onOpenSettings={(env) =>
-            browser.serverId &&
-            browser.project &&
-            onOpenEnvSettings(browser.serverId, browser.project, env)
-          }
-        />
+        {(!mobile || step === 'server') && (
+          <ServerColumn
+            servers={servers}
+            selectedId={browser.serverId}
+            onSelect={browser.selectServer}
+            onOpenStatus={onOpenStatus}
+          />
+        )}
+        {(!mobile || step === 'project') && (
+          <ProjectColumn
+            key={browser.serverId}
+            serverId={browser.serverId}
+            projects={browser.projects}
+            selected={browser.project}
+            loading={browser.loadingProjects}
+            onSelect={browser.selectProject}
+            onCreate={browser.createProject}
+            onOpenSettings={(project) =>
+              browser.serverId && onOpenProjectSettings(browser.serverId, project)
+            }
+          />
+        )}
+        {(!mobile || step === 'environment') && (
+          <EnvironmentColumn
+            key={JSON.stringify([browser.serverId, browser.project])}
+            serverId={browser.serverId}
+            project={browser.project}
+            environments={browser.environments}
+            selected={browser.env}
+            loading={browser.loadingEnvironments}
+            onSelect={browser.selectEnv}
+            onCreate={browser.createEnvironment}
+            onActivate={connect}
+            onOpenSettings={(env) =>
+              browser.serverId &&
+              browser.project &&
+              onOpenEnvSettings(browser.serverId, browser.project, env)
+            }
+          />
+        )}
       </BrowserColumns>
 
-      <footer className={styles.footer}>
+      <footer className={styles.footer} hidden={mobile && step !== 'environment'}>
         <ScopeBreadcrumb
           server={browser.server?.name ?? null}
           project={browser.project}
@@ -196,7 +220,7 @@ export function ServerManager({
         <AddServerDialog
           onSave={(server) => {
             onAddServer(server)
-            browser.setServerId(server.id)
+            browser.selectServer(server.id)
             setAddingServer(false)
           }}
           onClose={() => setAddingServer(false)}

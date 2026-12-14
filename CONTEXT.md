@@ -16,7 +16,7 @@ and every decision (D1–D120) are indexed in [IMPLEMENTATION.md](IMPLEMENTATION
 
 ## Where things stand
 
-*Last updated: 2026-12-10. Version 1.9.0 (root `package.json`, D28).*
+*Last updated: 2026-12-15. Version 1.9.0 (root `package.json`, D28).*
 
 **Stack.** Bun + TypeScript in one workspace: `apps/server` (CLI, Hono HTTP
 API, core, adapters), `apps/admin` (React, embedded in the executable),
@@ -144,7 +144,11 @@ needs one); `docs/` is the public Mintlify site.
   and clients for TypeScript (D61, D71), Java (D69, D87) and Dart (D91) —
   including `PATCH` (`patch()`) on collections across all three clients (D115).
 - **Admin UI.** A server manager, then collections, entries, media, trash,
-  transfer and settings. Server state lives in one stale-while-revalidate
+  transfer and settings. Mobile browsers and windows under 960 CSS pixels
+  use the touch layout in the same SPA. The server picker steps through
+  scopes, navigation opens in a drawer, entry lists expand on demand, and
+  save stays visible. Keys, webhooks, trash and log inspection adapt too.
+  Server state lives in one stale-while-revalidate
   store (D53). A saved server whose key is refused opens prefilled in the
   server dialog, so the key is replaced there. A source key pasted for a copy
   is checked against the source's `/api/session` before any read, so a refused

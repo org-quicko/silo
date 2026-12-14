@@ -92,3 +92,8 @@
   color: var(--text);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
+
+:global([data-mobile]) .root { max-width: 100%; flex-wrap: wrap; }
+:global([data-mobile]) .root .option { min-height: 36px; }
+:global([data-mobile]) .tabs { width: 100%; }
+:global([data-mobile]) .tabs .option { flex: 1; min-width: 0; white-space: normal; padding: 6px; }

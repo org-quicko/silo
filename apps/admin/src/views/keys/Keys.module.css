@@ -22,3 +22,7 @@
 .actions > * { flex: none; }
 .current { color: var(--text-3); font-size: 12px; }
 .empty { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 44px 16px; color: var(--text-3); }
+
+:global([data-mobile]) .table { margin-top: 18px; }
+:global([data-mobile]) .actions { gap: 10px; }
+:global([data-mobile]) .current { margin-right: auto; }

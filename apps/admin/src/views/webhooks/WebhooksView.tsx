@@ -207,7 +207,7 @@ export function WebhooksView({
           </div>
         )}
 
-        <div className={`card ${styles.tableWrap}`}>
+        <div className={`card ${table.stacked} ${styles.tableWrap}`}>
           <div className={`${table.header} ${table.table} ${styles.webhookCols}`}>
             <span>Webhook</span>
             <span>Trigger</span>
@@ -223,13 +223,13 @@ export function WebhooksView({
                   {hook.method} {hook.url}
                 </span>
               </div>
-              <div className={`${table.cell} ${styles.mono}`} title={triggerSummary(hook)}>
+              <div data-label="Trigger" className={`${table.cell} ${styles.mono}`} title={triggerSummary(hook)}>
                 {triggerSummary(hook)}
               </div>
-              <div className={`${table.cell} ${styles.mono}`} title={scopeSummary(hook)}>
+              <div data-label="Scopes" className={`${table.cell} ${styles.mono}`} title={scopeSummary(hook)}>
                 {scopeSummary(hook)}
               </div>
-              <div className={table.cell}>
+              <div data-label="Status" className={table.cell}>
                 <Pill tone={hook.enabled ? 'ok' : 'muted'} dot>
                   {hook.enabled ? 'enabled' : 'disabled'}
                 </Pill>

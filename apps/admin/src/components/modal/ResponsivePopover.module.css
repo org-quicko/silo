@@ -1,0 +1,38 @@
+.sheet {
+  width: min(100%, 580px);
+  max-width: none;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  background: var(--panel);
+  color: var(--text);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  overscroll-behavior: contain;
+  animation: rise 180ms ease-out;
+}
+.sheet::backdrop { background: rgb(0 0 0 / 50%); }
+
+@keyframes rise {
+  from { transform: translateY(24px); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet { animation: none; }
+}
+.sheet header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 16px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 16px;
+}
+.sheet header button { width: 44px; height: 44px; border: 0; background: none; color: var(--text); }
+.body { padding: 14px 16px max(16px, env(safe-area-inset-bottom)); }

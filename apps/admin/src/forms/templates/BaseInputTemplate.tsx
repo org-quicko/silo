@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { getInputProps } from '@rjsf/utils'
 import { SchemaType } from '../../schema/schema-type'
 import { VariableAffordance } from '../variables/VariableAffordance'
@@ -34,12 +34,19 @@ export function BaseInputTemplate(props: any) {
     inputType === 'text' &&
     !schema?.format
 
+  // A single-line field drops line breaks when it loses focus, so a value that
+  // already holds one is edited as long-form text instead. Latched: deleting the
+  // last break mid-edit must not take Enter away.
+  const [keepsLines, setKeepsLines] = useState(false)
+  if (!keepsLines && typeof value === 'string' && value.includes('\n')) setKeepsLines(true)
+
   if (wrapped) {
     return (
       <VariableAffordance
         id={id}
         context={variables!}
         value={value}
+        multiline={keepsLines}
         onChange={(next) => onChange(next === '' ? options?.emptyValue ?? undefined : next)}
         placeholder={placeholder}
         disabled={disabled || readonly}

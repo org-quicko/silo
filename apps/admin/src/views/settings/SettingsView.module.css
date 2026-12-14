@@ -43,3 +43,5 @@
   font-size: 12.5px;
   margin-top: 16px;
 }
+
+:global([data-mobile]) .container { height: 100dvh; flex-direction: column; }

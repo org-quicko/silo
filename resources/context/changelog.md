@@ -4,6 +4,24 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **Line breaks survive single-line fields (2026-12-15).** A plain string
+  field stripped line breaks when it lost focus, so tapping into one whose
+  value had paragraphs (from the API or an import) and back out rewrote it as
+  one line and marked the entry unsaved. Such a value now gets the multi-line
+  field, on desktop and mobile alike.
+
+- **Mobile admin (2026-12-15).** Mobile devices and narrow windows get a
+  stepped server picker, navigation drawers, compact search, expandable entries,
+  touch filters and sorting, sticky save controls and a full-screen media picker.
+  Scrolling a drawer or sheet no longer drags the page behind it.
+  Settings, keys, webhooks, logs and trash keep the same scope and claims.
+  String fields and code editors render at 16px there, so iOS does not zoom on
+  focus, and single-line fields wrap instead of scrolling sideways. Settings
+  and the two editors load on first use; an editor loading shows its own
+  spinner rather than blanking the workspace.
+  Entry lists now wrap a filter with the client’s `Filter.raw` before sending it.
+  Previously a filter without search text failed in the client.
+
 - **D120 review fixes (2026-12-10).** From the PR 66 review.
   `FsMediaImageCache` holds its 1 GiB ceiling on every write (a running total,
   counted from disk at the first write and reset by each sweep; a full cache

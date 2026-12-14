@@ -19,3 +19,12 @@
   border-radius: var(--radius);
   background: var(--bg);
 }
+
+[data-mobile] .content { min-width: 0; padding: 16px; }
+[data-mobile] :is(.page-head, .page-title-row, .head-actions) { flex-wrap: wrap; gap: 8px; }
+[data-mobile] .page-head { row-gap: 14px; }
+[data-mobile] .page-title { font-size: 22px; overflow-wrap: anywhere; }
+[data-mobile] .page-title-group { min-width: 0; }
+[data-mobile] .head-actions { max-width: 100%; }
+[data-mobile] :is(.page-sub, .banner) { overflow-wrap: anywhere; }
+[data-mobile] .banner { flex-wrap: wrap; }

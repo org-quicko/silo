@@ -362,3 +362,8 @@
   .pickerActions { padding-inline: 16px; }
   .filterSelect { flex: 1 1 130px; max-width: none; }
 }
+
+:global([data-mobile]) :is(.controls, .pickerHeading) { flex-wrap: wrap; }
+:global([data-mobile]) .list { flex: 1; min-height: 120px; max-height: none; }
+:global([data-mobile]) :is(.searchInput, .filterSelect) { min-height: 44px; }
+:global([data-mobile]) .pickerActions { flex: none; }

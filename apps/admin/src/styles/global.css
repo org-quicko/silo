@@ -46,3 +46,10 @@ textarea {
   background: var(--line-2);
   background-clip: content-box;
 }
+
+/* A drag that a drawer, sheet or dialog cannot scroll passes to the page, which
+   bounces (iOS) or stretches (Android) behind it. Only while one is open, so
+   pull-to-refresh still works on the page itself. */
+[data-mobile]:has(dialog:modal, [aria-modal='true']) {
+  overscroll-behavior: none;
+}

@@ -83,3 +83,12 @@
   font-size: 12px;
   font-weight: 500;
 }
+
+:global([data-mobile]) .button {
+  min-height: 42px;
+  height: auto;
+  padding: 8px 12px;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.25;
+}

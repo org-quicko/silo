@@ -129,7 +129,7 @@ export function KeysView({
           }
         />
         {loadError && <div className="banner banner-bad"><span>{loadError}</span><Button variant="secondary" size="sm" onClick={load}>Retry</Button></div>}
-        <div className={`card ${styles.table}`}>
+        <div className={`card ${table.stacked} ${styles.table}`}>
           <div className={`${table.header} ${table.table}`} style={{ ['--cols' as any]: gridCols }}>
             <span>Label</span><span>Key Prefix</span><span>Claims</span><span>Created</span><span />
           </div>
@@ -141,9 +141,9 @@ export function KeysView({
                   <span className={styles.avatar}><KeyRound size={13} /></span>
                   <span className={styles.label}>{key.label}</span>
                 </div>
-                <div className={`${table.cell} ${styles.prefix}`}>{key.prefix}</div>
-                <div className={table.cell}>{KeyClaimSummary.render(key.claims)}</div>
-                <div className={`${table.cell} ${styles.date}`} title={edited(key) ? `Edited ${Formatters.shortDate(key.updated_at)}` : undefined}>
+                <div data-label="Key prefix" className={`${table.cell} ${styles.prefix}`}>{key.prefix}</div>
+                <div data-label="Claims" className={table.cell}>{KeyClaimSummary.render(key.claims)}</div>
+                <div data-label="Created" className={`${table.cell} ${styles.date}`} title={edited(key) ? `Edited ${Formatters.shortDate(key.updated_at)}` : undefined}>
                   {Formatters.shortDate(key.created_at)}
                   {edited(key) && <span className={styles.edited}>edited</span>}
                 </div>

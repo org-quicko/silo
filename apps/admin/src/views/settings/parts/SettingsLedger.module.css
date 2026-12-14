@@ -693,3 +693,7 @@
   }
 }
 
+:global([data-mobile]) :is(.headActions, .sectionActions, .inline) { flex-wrap: wrap; }
+:global([data-mobile]) :is(.title, .sub, .section, .listName, .factValue) { overflow-wrap: anywhere; }
+:global([data-mobile]) .field { min-height: 44px; }
+:global([data-mobile]) .copyMark { opacity: 1; }

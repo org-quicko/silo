@@ -12,12 +12,13 @@ export interface LogWindowRange {
  */
 export class LogWindow {
   static readonly RowHeight = 24
+  static readonly TouchRowHeight = 52
   /** Rows rendered past each edge, so a fast scroll does not show blank space. */
   static readonly Overscan = 12
 
-  static range(scrollTop: number, viewportHeight: number, count: number): LogWindowRange {
-    const first = Math.floor(Math.max(0, scrollTop) / LogWindow.RowHeight)
-    const visible = Math.ceil(Math.max(0, viewportHeight) / LogWindow.RowHeight) + 1
+  static range(scrollTop: number, viewportHeight: number, count: number, rowHeight: number = LogWindow.RowHeight): LogWindowRange {
+    const first = Math.floor(Math.max(0, scrollTop) / rowHeight)
+    const visible = Math.ceil(Math.max(0, viewportHeight) / rowHeight) + 1
     return {
       start: Math.max(0, first - LogWindow.Overscan),
       end: Math.min(count, first + visible + LogWindow.Overscan),
@@ -25,8 +26,8 @@ export class LogWindow {
   }
 
   /** Whether the view is at the newest row, within one row's slack. */
-  static atBottom(scrollTop: number, viewportHeight: number, scrollHeight: number): boolean {
-    return scrollHeight - scrollTop - viewportHeight <= LogWindow.RowHeight
+  static atBottom(scrollTop: number, viewportHeight: number, scrollHeight: number, rowHeight: number = LogWindow.RowHeight): boolean {
+    return scrollHeight - scrollTop - viewportHeight <= rowHeight
   }
 
   /** The index of the first row whose key is at least `key`; `lines` is in key order. */

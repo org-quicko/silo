@@ -71,7 +71,7 @@ export function MediaPickerDialog({
   const hasFilters = Boolean(search.trim() || folder || type)
 
   return (
-    <Modal onClose={onClose} size="lg">
+    <Modal onClose={onClose} size="lg" fullScreenOnMobile>
       {canUpload && (
         <input
           type="file"

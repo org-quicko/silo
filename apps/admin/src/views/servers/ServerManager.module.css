@@ -400,3 +400,28 @@
   color: var(--text-2);
   font-size: 12.5px;
 }
+
+.previous {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 15px;
+}
+.previous span { margin-left: auto; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:global([data-mobile]) :is(.gate, .modalBackdrop) { min-height: 0; height: 100dvh; padding: 0; }
+:global([data-mobile]) .window { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; }
+:global([data-mobile]) .header { flex: none; padding: 0 12px; }
+:global([data-mobile]) .badge, .footer[hidden] { display: none; }
+:global([data-mobile]) .footer { height: auto; flex: none; flex-direction: column; gap: 12px; padding: 14px; }
+:global([data-mobile]) .breadcrumb { flex-wrap: wrap; overflow-wrap: anywhere; }
+:global([data-mobile]) .connectBtn { width: 100%; }
+:global([data-mobile]) .modal { padding: 18px; max-height: 95dvh; overflow-y: auto; }
+:global([data-mobile]) .modalOverlay { padding: 10px; }
+:global([data-mobile]) .modalActions { flex-wrap: wrap; }
+:global([data-mobile]) :is(.closeBtn, .inlineSubmit, .inlineCancel, .modalClose) { width: 40px; height: 40px; }

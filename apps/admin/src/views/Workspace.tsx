@@ -1,5 +1,6 @@
+import { MobileNavigation } from './shell/MobileNavigation'
 import { Button } from '../components/buttons/Button'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Claims } from '@silo/shared/claims'
 import { LoadingState } from '../components/feedback/LoadingState'
 import { Routes } from '../router/routes'
@@ -20,9 +21,7 @@ import { TopBar } from './shell/TopBar'
 import { SmartSearch } from './search/SmartSearch'
 import { EntriesView } from './entries/Entries'
 import { ListReturnMemory } from './entries/list-return-memory'
-import { SchemaEditorView } from './schema/SchemaEditor'
 import { SchemaRedirectGuard, type PendingSchemaScope } from './schema/schema-redirect-guard'
-import { EntryForm } from './entries/EntryForm'
 import { MediaLibraryView } from './media/MediaLibrary'
 import { Trash } from './trash/Trash'
 import styles from './Workspace.module.css'
@@ -32,6 +31,12 @@ import { useShellShortcuts } from './shell/use-shell-shortcuts'
 import { useDeepLinkedEntry } from './use-deep-linked-entry'
 import { useRouteGuard } from './use-route-guard'
 import { useWorkspaceSession } from './use-workspace-session'
+
+// Listing content should not download the form engine and code editor. Each
+// editor has its own Suspense boundary, so the sidebar stays up while it loads.
+const EntryForm = lazy(() => import('./entries/EntryForm').then(({ EntryForm }) => ({ default: EntryForm })))
+const SchemaEditorView = lazy(() => import('./schema/SchemaEditor').then(({ SchemaEditorView }) => ({ default: SchemaEditorView })))
+const editorLoading = <LoadingState message="Loading editor…" />
 
 interface Props {
   server: Server
@@ -177,20 +182,22 @@ export function Workspace({
 
   return (
     <div className={styles.shell}>
-      <Sidebar
-        serverId={serverId}
-        collections={collections.map((c) => ({ name: c.name, count: c.entries }))}
-        activeCollection={route.view === 'entries' || route.view === 'entry' ? activeName : null}
-        activePanel={route.view === 'media' ? 'media' : route.view === 'trash' ? 'trash' : null}
-        claims={claims}
-        version={version}
-        instanceLabel={server.name}
-        session={sessionBadge}
-        url={url}
-        apiKey={apiKey}
-        scope={scope}
-        onOpenServerBrowser={() => setShowServerBrowser(true)}
-      />
+      <MobileNavigation server={server.name} scope={scope} switching={showServerBrowser}>
+        <Sidebar
+          serverId={serverId}
+          collections={collections.map((c) => ({ name: c.name, count: c.entries }))}
+          activeCollection={route.view === 'entries' || route.view === 'entry' ? activeName : null}
+          activePanel={route.view === 'media' ? 'media' : route.view === 'trash' ? 'trash' : null}
+          claims={claims}
+          version={version}
+          instanceLabel={server.name}
+          session={sessionBadge}
+          url={url}
+          apiKey={apiKey}
+          scope={scope}
+          onOpenServerBrowser={() => setShowServerBrowser(true)}
+        />
+      </MobileNavigation>
 
       <main className={styles.main}>
         {route.view === 'media' && (
@@ -226,7 +233,7 @@ export function Workspace({
           <LoadingState message={`Loading ${route.collection}…`} />
         )}
 
-        {route.view === 'schema' && (route.collection === null || activeCollection) && (() => {
+        {route.view === 'schema' && (route.collection === null || activeCollection) && <Suspense fallback={editorLoading}>{(() => {
           const backTo = activeCollection
             ? Routes.entries(serverId, scope.project, scope.env, activeCollection.name)
             : Routes.collections(serverId, scope.project, scope.env)
@@ -377,9 +384,9 @@ export function Workspace({
               }}
             />
           )
-        })()}
+        })()}</Suspense>}
 
-        {route.view === 'entry' && activeCollection && (entryId === null || entry) && (() => {
+        {route.view === 'entry' && activeCollection && (entryId === null || entry) && <Suspense fallback={editorLoading}>{(() => {
           const historyState = router.getState<{ returnToken?: string }>()
           const returnRecord = ListReturnMemory.get(
             historyState?.returnToken,
@@ -443,7 +450,7 @@ export function Workspace({
               }}
             />
           )
-        })()}
+        })()}</Suspense>}
 
         {route.view === 'entry' && (!activeCollection || (entryId !== null && !entry)) && (
           <LoadingState message="Loading entry…" />

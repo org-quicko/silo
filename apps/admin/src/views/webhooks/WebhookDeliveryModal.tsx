@@ -67,41 +67,43 @@ export function WebhookDeliveryModal({
         </ModalCopy>
       </ModalHeader>
 
-      {delivery.last_error && (
-        <div className="banner banner-bad">
-          <span>{delivery.last_error}</span>
-        </div>
-      )}
-
-      <div className={styles.field}>
-        <span className={styles.label}>
-          Payload Envelope {delivery.payload_truncated ? '(truncated)' : ''}
-        </span>
-        <pre className={styles.codeBlock}>{JSON.stringify(delivery.payload, null, 2)}</pre>
-      </div>
-
-      {delivery.history.length > 0 && (
-        <div className={styles.field}>
-          <span className={styles.label}>Attempt History</span>
-          <div className={styles.attemptList}>
-            {delivery.history.map((att) => (
-              <div key={att.attempt} className={styles.attemptCard}>
-                <div className={styles.attemptHead}>
-                  <strong>Attempt #{att.attempt}</strong>
-                  <span className={styles.mutedText}>
-                    {Formatters.shortDate(att.started_at)} · {att.duration_ms} ms
-                    {att.http_status !== null ? ` · HTTP ${att.http_status}` : ''}
-                  </span>
-                </div>
-                {att.error && <div className={styles.mutedText}>Error: {att.error}</div>}
-                {att.response_snippet && (
-                  <pre className={styles.codeBlock}>{att.response_snippet}</pre>
-                )}
-              </div>
-            ))}
+      <div className={styles.deliveryBody}>
+        {delivery.last_error && (
+          <div className="banner banner-bad">
+            <span>{delivery.last_error}</span>
           </div>
+        )}
+
+        <div className={styles.field}>
+          <span className={styles.label}>
+            Payload Envelope {delivery.payload_truncated ? '(truncated)' : ''}
+          </span>
+          <pre className={styles.codeBlock}>{JSON.stringify(delivery.payload, null, 2)}</pre>
         </div>
-      )}
+
+        {delivery.history.length > 0 && (
+          <div className={styles.field}>
+            <span className={styles.label}>Attempt History</span>
+            <div className={styles.attemptList}>
+              {delivery.history.map((att) => (
+                <div key={att.attempt} className={styles.attemptCard}>
+                  <div className={styles.attemptHead}>
+                    <strong>Attempt #{att.attempt}</strong>
+                    <span className={styles.mutedText}>
+                      {Formatters.shortDate(att.started_at)} · {att.duration_ms} ms
+                      {att.http_status !== null ? ` · HTTP ${att.http_status}` : ''}
+                    </span>
+                  </div>
+                  {att.error && <div className={styles.mutedText}>Error: {att.error}</div>}
+                  {att.response_snippet && (
+                    <pre className={styles.codeBlock}>{att.response_snippet}</pre>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       <ModalActions>
         {canCancel && (

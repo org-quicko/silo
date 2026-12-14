@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { api } from './api/silo-api'
 import { ToastHost } from './components/feedback/ToastHost'
 import { Routes } from './router/routes'
@@ -6,16 +6,24 @@ import { router, useLocation } from './router/router'
 import { useDocumentTitle } from './router/use-document-title'
 import { store } from './store/store'
 import { ScopeMemory } from './utils/scope-memory'
+import { useMobileLayout } from './utils/use-mobile-layout'
 import { ThemeManager } from './utils/theme-manager'
 import { ServerManager } from './views/servers/ServerManager'
 import { ServerStorage, type Server } from './views/servers/server'
-import { SettingsView } from './views/settings/SettingsView'
+import { LoadingState } from './components/feedback/LoadingState'
 import { ShortcutsHost } from './views/shell/ShortcutsHost'
 import { Workspace } from './views/Workspace'
+
+const SettingsView = lazy(() => import('./views/settings/SettingsView').then(({ SettingsView }) => ({ default: SettingsView })))
 
 const ACTIVE_KEY = 'silo_active_server_id'
 
 export default function App() {
+  const mobile = useMobileLayout()
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-mobile', mobile)
+  }, [mobile])
+
   const location = useLocation()
   const { route, legacy } = useMemo(
     () => Routes.resolve(location, (id) => ScopeMemory.get(id)),
@@ -144,7 +152,9 @@ export default function App() {
 
   return (
     <>
-      {content}
+      <Suspense fallback={<LoadingState fill message="Loading settings…" />}>
+        {content}
+      </Suspense>
       <ToastHost />
       <ShortcutsHost />
     </>

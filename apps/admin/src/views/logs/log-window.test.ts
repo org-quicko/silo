@@ -27,3 +27,13 @@ describe('LogWindow', () => {
     expect(LogWindow.indexOfKey(lines, 99)).toBe(4)
   })
 })
+
+test('touch rows use the same height for the rendered range and live tail', () => {
+  const height = LogWindow.TouchRowHeight
+  expect(LogWindow.range(height * 40, height * 6, 100, height)).toEqual({
+    start: 40 - LogWindow.Overscan,
+    end: 47 + LogWindow.Overscan,
+  })
+  expect(LogWindow.atBottom(0, 200, 200 + height, height)).toBe(true)
+  expect(LogWindow.atBottom(0, 200, 201 + height, height)).toBe(false)
+})

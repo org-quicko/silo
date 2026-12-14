@@ -254,3 +254,12 @@
   .row { grid-template-columns: 24px minmax(0, 1fr); }
   .actions { grid-column: 2 / -1; margin-top: 8px; }
 }
+
+:global([data-mobile]) .toolbar .search input { height: 42px; }
+:global([data-mobile]) :is(.filterTrigger, .filterOption, .menuItem) { min-height: 44px; font-size: 14px; }
+:global([data-mobile]) :is(.menuButton, .disclosure) { width: 42px; height: 42px; padding: 0; }
+:global([data-mobile]) .row { grid-template-columns: auto minmax(0, 1fr); padding: 14px; gap: 8px; }
+:global([data-mobile]) .disclosureSpacer { width: 0; }
+:global([data-mobile]) :is(.nameText, .meta, .contentsList) { white-space: normal; overflow-wrap: anywhere; }
+:global([data-mobile]) .actions { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; }
+:global([data-mobile]) .menu { max-width: calc(100vw - 72px); }
