@@ -4,6 +4,15 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **1.9.1 has a release note; older notes removed (2026-12-15).**
+  `resources/release-notes/1.9.1.md` covers the mobile admin, the lighter
+  first load, the filter and line-break fixes, and the plugin folder move and
+  Framer plugin from #67, with nothing to do on upgrade. Its Version section
+  describes 1.9.1, which `bun run set-version 1.9.1` has yet to write. The notes
+  for 1.6.0–1.7.0 were removed from `release-notes/`; they remain at their
+  release tags and on their GitHub releases, and the entries below still name
+  them as they were.
+
 - **Line breaks survive single-line fields (2026-12-15).** A plain string
   field stripped line breaks when it lost focus, so tapping into one whose
   value had paragraphs (from the API or an import) and back out rewrote it as
