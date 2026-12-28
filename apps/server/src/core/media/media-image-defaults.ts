@@ -14,6 +14,10 @@ export class MediaImageDefaults {
   /** Lossy WebP quality, chosen for libraries of high-quality originals. */
   static readonly Quality = 90;
 
+  /** Lossy WebP quality for a copy of an AVIF. An AVIF is already compressed
+   *  hard, so a copy at 90 can outweigh its upload (D121). */
+  static readonly AvifQuality = 80;
+
   /** An upload larger than this is served as it is, never decoded. */
   static readonly MaxSourceBytes = 64 * 1024 * 1024;
 
@@ -28,7 +32,7 @@ export class MediaImageDefaults {
 
   /** Part of every cached copy's name and `ETag`. Raised when the encoder's
    *  output changes, so no copy made the old way is served again. */
-  static readonly EncoderVersion = 1;
+  static readonly EncoderVersion = 2;
 
   /** The most disk the cache of copies may hold. The hourly sweep removes
    *  the oldest copies past it, down to 90%. */
@@ -36,15 +40,4 @@ export class MediaImageDefaults {
 
   /** How often `silo serve` sweeps the cache, as the trash is swept. */
   static readonly CacheSweepIntervalMs = 60 * 60 * 1000;
-
-  /** The types `Bun.Image` decodes on every platform silo runs on. GIF is
-   *  absent because only its first frame would survive; AVIF and HEIC do not
-   *  decode on Linux. */
-  static readonly Types: readonly string[] = ["image/jpeg", "image/png", "image/webp"];
-
-  /** Whether an asset of this content type can be resized at all. */
-  static resizable(contentType: string): boolean {
-    const essence = contentType.split(";")[0].trim().toLowerCase();
-    return MediaImageDefaults.Types.includes(essence);
-  }
 }

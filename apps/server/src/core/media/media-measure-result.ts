@@ -12,7 +12,7 @@ export interface MediaMeasureResult {
   /** Assets that already had a size. */
   current: number;
   /**
-   * Assets with no size to record: another type than JPEG, PNG or WebP, past
+   * Assets with no size to record: a type the engine here does not decode, past
    * the byte ceiling, mid-deletion, or replaced while this run was reading
    * them (the bytes it measured are no longer the asset's).
    */

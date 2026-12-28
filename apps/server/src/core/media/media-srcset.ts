@@ -1,5 +1,6 @@
 import type { MediaAsset } from "./media-asset";
 import { MediaImageDefaults } from "./media-image-defaults";
+import { MediaImageEngines } from "./media-image-engines";
 
 /**
  * The ready-made `srcset` the media API hands out for a picture (D120,
@@ -22,7 +23,7 @@ export class MediaSrcset {
   static for(route: string, asset: MediaAsset): string | undefined {
     const width = asset.width;
     if (width === undefined || asset.height === undefined) return undefined;
-    if (!MediaImageDefaults.resizable(asset.content_type)) return undefined;
+    if (!MediaImageEngines.resizable(asset.content_type)) return undefined;
     // Past either ceiling every candidate would answer the whole upload.
     if (asset.size > MediaImageDefaults.MaxSourceBytes) return undefined;
     if (width * asset.height > MediaImageDefaults.MaxSourcePixels) return undefined;

@@ -5,7 +5,7 @@ You get an admin UI with generated forms, a REST API, and data you can move
 anywhere.
 
 silo is one TypeScript process on [Bun](https://bun.com), with six runtime
-dependencies. It keeps content as plain JSON documents in SQLite, in flat
+dependencies and one optional one, sharp, for resizing images. It keeps content as plain JSON documents in SQLite, in flat
 files or in Postgres, it serves its own React admin UI, and each moving part sits behind an
 interface you can replace. There is no proprietary field language, query
 language, or file format in it. What silo stores, your other tools can already

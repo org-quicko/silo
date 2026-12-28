@@ -22,6 +22,10 @@ describe("MediaImageMeasure", () => {
     }
   });
 
+  test("an AVIF is measured", async () => {
+    expect(await MediaImageMeasure.of(await TestPictures.avif(photo), "image/avif")).toEqual({ width: 640, height: 480 });
+  });
+
   test("a phone photo stored sideways is measured upright", async () => {
     const sideways = await TestPictures.sideways(300, 100);
     expect(await MediaImageMeasure.of(sideways, "image/jpeg")).toEqual({ width: 100, height: 300 });

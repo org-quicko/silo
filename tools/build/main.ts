@@ -106,6 +106,10 @@ export class BuildBinary {
       "--compile",
       "--target",
       target.bunTarget,
+      // Its native library cannot live inside one executable, so a binary
+      // resizes with `Bun.Image` and serves AVIF as uploaded (D121).
+      "--external",
+      "sharp",
       "--define",
       `SILO_VERSION=${JSON.stringify(version)}`,
       "--outfile",

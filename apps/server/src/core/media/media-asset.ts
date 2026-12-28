@@ -24,7 +24,7 @@ export interface MediaAsset {
   tags: string[];
   /**
    * The picture's upright size in pixels, measured from the bytes for a JPEG,
-   * PNG or WebP (D120). Both or neither: absent for every other type, for an
+   * PNG, WebP or, with sharp, AVIF (D120, D121). Both or neither: absent for every other type, for an
    * asset stored before D120 until `silo media measure` runs, and wherever
    * measuring failed. What the media API's `srcset` labels are written from.
    */

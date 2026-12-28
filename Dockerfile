@@ -34,6 +34,9 @@ COPY apps/server/package.json ./apps/server/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/shared/src/ ./packages/shared/src/
 RUN bun install --frozen-lockfile --production
+# sharp is an optional dependency, so an install that missed its Alpine library
+# would pass silently and ship an image that cannot resize AVIF (D121).
+RUN cd apps/server && bun -e 'const sharp = require("sharp"); const avif = await sharp({ create: { width: 64, height: 64, channels: 3, background: "red" } }).avif().toBuffer(); const { info } = await sharp(avif).resize(32).webp().toBuffer({ resolveWithObject: true }); if (info.width !== 32 || info.format !== "webp") throw new Error("sharp cannot resize AVIF here");'
 
 COPY --chown=bun:bun apps/server/src/ ./apps/server/src/
 COPY --chown=bun:bun resources/openapi.json ./resources/openapi.json

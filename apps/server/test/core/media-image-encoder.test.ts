@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import sharp from "sharp";
+import { BunImageEngine } from "../../src/core/media/bun-image-engine";
 import { MediaImageDefaults } from "../../src/core/media/media-image-defaults";
 import { MediaImageEncoder } from "../../src/core/media/media-image-encoder";
+import { MediaImageEngines } from "../../src/core/media/media-image-engines";
 import type { MediaImageOutcome } from "../../src/core/media/media-image-outcome";
+import { SharpImageEngine } from "../../src/core/media/sharp-image-engine";
 import { TestPictures } from "./support/test-pictures";
 
 const lossy = (width: number) => ({ width, lossless: false });
@@ -63,8 +67,8 @@ describe("MediaImageEncoder", () => {
 
   // ---- the upload instead ----
 
-  test("a type that is not JPEG, PNG or WebP is served as uploaded", async () => {
-    for (const type of ["image/gif", "image/svg+xml", "image/avif", "video/mp4", "application/pdf"]) {
+  test("a type no engine resizes is served as uploaded", async () => {
+    for (const type of ["image/gif", "image/svg+xml", "video/mp4", "application/pdf"]) {
       expect(await MediaImageEncoder.encode(photo, type, lossy(512))).toEqual({ kind: "upload", reason: "type" });
     }
   });
@@ -117,7 +121,51 @@ describe("MediaImageEncoder", () => {
     });
   });
 
-  test("this runtime has Bun.Image", () => {
-    expect(MediaImageEncoder.available()).toBe(true);
+  // ---- AVIF, and the engine without it (D121) ----
+
+  test("an AVIF becomes a narrower WebP", async () => {
+    const upload = await TestPictures.avif(TestPictures.photo(900, 600));
+    const outcome = await MediaImageEncoder.encode(upload, "image/avif", lossy(512));
+    expect(await new Bun.Image(copyOf(outcome)).metadata()).toMatchObject({ width: 512, format: "webp" });
+  });
+
+  test("an AVIF keeps its transparency", async () => {
+    const clear = { width: 600, height: 400, channels: 4 as const, background: { r: 0, g: 0, b: 0, alpha: 0 } };
+    const upload = new Uint8Array(await sharp({ create: clear }).avif().toBuffer());
+    const outcome = await MediaImageEncoder.encode(upload, "image/avif", lossy(512));
+    const { data } = await sharp(copyOf(outcome)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(data[3]).toBe(0);
+  });
+
+  test("a truncated AVIF is served as uploaded", async () => {
+    const upload = await TestPictures.avif(TestPictures.photo(300, 200));
+    const outcome = await MediaImageEncoder.encode(upload.subarray(0, upload.length >> 1), "image/avif", lossy(512));
+    expect(outcome).toEqual({ kind: "upload", reason: "rejected" });
+  });
+
+  test("an SVG named as a picture never reaches a renderer", async () => {
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"/>');
+    for (const type of ["image/png", "image/avif"]) {
+      expect(await MediaImageEncoder.encode(svg, type, lossy(512))).toEqual({ kind: "upload", reason: "rejected" });
+    }
+  });
+
+  test("sharp is the engine wherever it is installed", () => {
+    expect(MediaImageEngines.current()).toBeInstanceOf(SharpImageEngine);
+  });
+
+  test("without sharp, the other types still resize and an AVIF is served as uploaded", async () => {
+    const engine = new BunImageEngine();
+    const outcome = await MediaImageEncoder.encode(photo, "image/png", lossy(512), engine);
+    expect(outcome).toMatchObject({ kind: "copy", width: 512 });
+    const avif = await TestPictures.avif(TestPictures.photo(600, 400));
+    expect(await MediaImageEncoder.encode(avif, "image/avif", lossy(512), engine)).toEqual({ kind: "upload", reason: "type" });
+    const garbage = new TextEncoder().encode("not a picture at all");
+    expect(await MediaImageEncoder.encode(garbage, "image/png", lossy(512), engine)).toEqual({ kind: "upload", reason: "rejected" });
+    expect(await MediaImageEncoder.encode(TestPictures.claiming(10_000, 10_000), "image/png", lossy(512), engine)).toEqual({ kind: "upload", reason: "size" });
+  });
+
+  test("with no engine at all, every upload is served as it is", async () => {
+    expect(await MediaImageEncoder.encode(photo, "image/png", lossy(512), null)).toEqual({ kind: "upload", reason: "runtime" });
   });
 });

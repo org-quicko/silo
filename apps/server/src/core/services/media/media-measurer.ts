@@ -1,6 +1,7 @@
 import { MediaCatalog } from "../../media/media-catalog";
 import type { MediaAsset } from "../../media/media-asset";
 import { MediaImageDefaults } from "../../media/media-image-defaults";
+import { MediaImageEngines } from "../../media/media-image-engines";
 import { MediaImageMeasure, type MediaImageSize } from "../../media/media-image-measure";
 import type { MediaMeasureResult } from "../../media/media-measure-result";
 import type { ServiceContext } from "../support/service-context";
@@ -91,7 +92,7 @@ export class MediaMeasurer {
   private static measurable(asset: MediaAsset): boolean {
     return (
       asset.state === "active" &&
-      MediaImageDefaults.resizable(asset.content_type) &&
+      MediaImageEngines.resizable(asset.content_type) &&
       asset.size <= MediaImageDefaults.MaxSourceBytes
     );
   }
