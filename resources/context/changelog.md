@@ -4,6 +4,16 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **AVIF uploads are resized, with sharp (D121, 2026-12-28).** `/media/{id}?w=`
+  answers a WebP copy of an AVIF, at quality 80, and its record carries
+  `width`, `height` and `srcset`. sharp is an optional dependency of the
+  server and the engine for every type where it is installed, the Docker image
+  included, whose build now fails if sharp cannot resize an AVIF, and `compose.yml`
+  uploads an AVIF to the running image and checks its 512-pixel copy. The
+  single-file binaries keep `Bun.Image` and serve an AVIF as uploaded.
+  `EncoderVersion` is 2, so every cached copy is made again once. Run
+  `silo media measure` once for AVIFs already in a library.
+
 - **1.9.1 has a release note; older notes removed (2026-12-15).**
   `resources/release-notes/1.9.1.md` covers the mobile admin, the lighter
   first load, the filter and line-break fixes, and the plugin folder move and

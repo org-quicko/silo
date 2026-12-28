@@ -5,7 +5,8 @@
 # observability snapshot must report the postgres driver with the owner lock
 # held. Then silo restarts: no second key may be printed and the first must
 # still work, which is the proof the keys live in Postgres and not in the
-# container.
+# container. An AVIF is uploaded and asked for at 512 pixels, which only works
+# when sharp runs in the image (D121).
 #
 # Only when something the stack depends on changes: building the image is the
 # slow part, and the release workflow builds and smoke-tests it anyway.
@@ -16,6 +17,7 @@ on:
     paths:
       - packaging/compose/**
       - Dockerfile
+      - apps/server/src/core/media/sharp-image-engine.ts
       - apps/server/src/adapters/storage/postgres/**
       - .github/workflows/compose.yml
   push:
@@ -23,6 +25,7 @@ on:
     paths:
       - packaging/compose/**
       - Dockerfile
+      - apps/server/src/core/media/sharp-image-engine.ts
       - apps/server/src/adapters/storage/postgres/**
       - .github/workflows/compose.yml
   workflow_dispatch:
@@ -68,6 +71,18 @@ jobs:
           echo "$body" | jq '.storage'
           echo "::error::the snapshot never reported postgres with the owner lock held"
           exit 1
+      - name: An uploaded AVIF is resized
+        run: |
+          # The picture is made inside the container, where sharp is (D121).
+          docker compose exec -T -w /app/apps/server silo bun -e 'const sharp = require("sharp"); await Bun.write(Bun.stdout, await sharp({ create: { width: 1100, height: 700, channels: 3, background: "teal" } }).avif().toBuffer());' > /tmp/cover.avif
+          asset=$(curl -fsS -H "Authorization: Bearer $SILO_KEY" -F "file=@/tmp/cover.avif;type=image/avif" http://localhost:8090/api/media)
+          echo "$asset" | jq -e '.width == 1100 and .height == 700 and (.srcset | contains("512w"))' \
+            || { echo "$asset"; echo "::error::the AVIF was not measured"; exit 1; }
+          copy=$(curl -fsS -D - -o /tmp/cover.webp "http://localhost:8090/media/$(echo "$asset" | jq -r .id)?w=512")
+          echo "$copy"
+          echo "$copy" | grep -qi '^content-type: image/webp' || { echo "::error::the AVIF was not resized to WebP"; exit 1; }
+          # "s" is sharp's tag, so this also proves Bun.Image was not used.
+          echo "$copy" | grep -qi '^etag:.*\.w512\.q80\.v[0-9]*s"' || { echo "::error::sharp did not make the copy"; exit 1; }
       - name: A restart keeps the key
         run: |
           docker compose restart silo

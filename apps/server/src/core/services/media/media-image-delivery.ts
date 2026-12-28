@@ -4,6 +4,7 @@ import type { MediaAsset } from "../../media/media-asset";
 import type { MediaImageAnswer } from "../../media/media-image-answer";
 import { MediaImageDefaults } from "../../media/media-image-defaults";
 import { MediaImageEncoder } from "../../media/media-image-encoder";
+import { MediaImageEngines } from "../../media/media-image-engines";
 import type { MediaImageFallback } from "../../media/media-image-outcome";
 import type { MediaImageSpec } from "../../media/media-image-request";
 import { MediaImageVariant } from "../../media/media-image-variant";
@@ -22,7 +23,7 @@ import { MediaImageGate } from "./media-image-gate";
  */
 export class MediaImageDelivery {
   /** Fallbacks that hold for as long as the upload's bytes do, so the cache
-   *  remembers them. A missing `Bun.Image` is the runtime's, not the bytes',
+   *  remembers them. A missing engine is the runtime's, not the bytes',
    *  and an upgraded server should try again. */
   private static readonly Remembered: readonly MediaImageFallback[] = ["size", "rejected", "not-smaller"];
 
@@ -42,8 +43,8 @@ export class MediaImageDelivery {
     if (!entry) return { kind: "upload" };
     const asset = MediaCatalog.toAsset(entry);
 
-    const variant = MediaImageVariant.of(asset.hash, spec);
-    const etag = MediaImageVariant.etag(asset.hash, spec);
+    const variant = MediaImageVariant.of(asset.hash, spec, asset.content_type);
+    const etag = MediaImageVariant.etag(asset.hash, spec, asset.content_type);
     if (ifNoneMatch === etag) return { kind: "not-modified", etag };
 
     if (!MediaImageDelivery.resizable(asset)) return { kind: "upload", etag };
@@ -113,11 +114,7 @@ export class MediaImageDelivery {
 
   /** Checked from the catalog before anything is read. */
   private static resizable(asset: MediaAsset): boolean {
-    return (
-      MediaImageDefaults.resizable(asset.content_type) &&
-      asset.size <= MediaImageDefaults.MaxSourceBytes &&
-      MediaImageEncoder.available()
-    );
+    return MediaImageEngines.resizable(asset.content_type) && asset.size <= MediaImageDefaults.MaxSourceBytes;
   }
 
   /** `hero-1024.webp`: what a `?download=true` saves as. */

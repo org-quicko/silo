@@ -1,9 +1,9 @@
 /**
  * Why an asset is answered with its upload instead of a resized copy (D120).
  *
- * - `type`: not a JPEG, PNG or WebP.
+ * - `type`: not a type the engine here decodes.
  * - `size`: over `MaxSourceBytes` on disk or `MaxSourcePixels` decoded.
- * - `runtime`: this Bun has no `Bun.Image`.
+ * - `runtime`: neither sharp nor `Bun.Image` is here.
  * - `rejected`: the decoder or encoder refused the bytes.
  * - `not-smaller`: the copy came out no smaller than the upload.
  *

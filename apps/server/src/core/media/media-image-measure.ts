@@ -1,5 +1,5 @@
 import { MediaImageDefaults } from "./media-image-defaults";
-import { MediaImageEncoder } from "./media-image-encoder";
+import { MediaImageEngines } from "./media-image-engines";
 
 /** A picture's upright size in pixels. */
 export interface MediaImageSize {
@@ -10,7 +10,7 @@ export interface MediaImageSize {
 /**
  * Measuring an upload, so the catalog can record its size (D120).
  *
- * `Bun.Image`'s `metadata()` reads the header alone and applies the EXIF
+ * The engine reads the header alone and applies the EXIF
  * orientation first, so a phone photo stored sideways is measured as the
  * portrait it is: the size a browser draws, and the one every `srcset` label
  * must agree with.
@@ -18,18 +18,17 @@ export interface MediaImageSize {
 export class MediaImageMeasure {
   /**
    * The size, or `null` when there is none to record: a type that is not
-   * resized, bytes past the ceiling, a runtime without `Bun.Image`, or bytes
+   * resized, bytes past the ceiling, a runtime without an engine, or bytes
    * the decoder refuses. Never throws, because a measurement that failed must
    * not fail the upload it belongs to.
    */
   static async of(bytes: Uint8Array, contentType: string): Promise<MediaImageSize | null> {
-    if (!MediaImageDefaults.resizable(contentType)) return null;
+    if (!MediaImageEngines.resizable(contentType)) return null;
     if (bytes.byteLength > MediaImageDefaults.MaxSourceBytes) return null;
-    if (!MediaImageEncoder.available()) return null;
+    const engine = MediaImageEngines.current();
+    if (!engine) return null;
     try {
-      const { width, height } = await new Bun.Image(bytes, {
-        maxPixels: MediaImageDefaults.MaxSourcePixels,
-      }).metadata();
+      const { width, height } = await engine.measure(bytes);
       return MediaImageMeasure.valid(width) && MediaImageMeasure.valid(height) ? { width, height } : null;
     } catch {
       return null;

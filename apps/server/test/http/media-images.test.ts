@@ -51,7 +51,7 @@ describe("resized images on /media", () => {
     const response = await app.request(`/media/${id}?w=1024`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/webp");
-    expect(response.headers.get("etag")).toBe(`"${hash}.w1024.q90.v1"`);
+    expect(response.headers.get("etag")).toBe(`"${hash}.w1024.q90.v2s"`);
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("content-security-policy")).toContain("sandbox");
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
@@ -71,10 +71,27 @@ describe("resized images on /media", () => {
     }
   });
 
+  test("an AVIF upload is measured, offered a srcset and resized (D121)", async () => {
+    const picture = await TestPictures.avif(TestPictures.photo(1100, 700));
+    const asset = await service.media.save("cover.avif", picture);
+    expect(asset).toMatchObject({ content_type: "image/avif", width: 1100, height: 700 });
+    const candidates = asset.srcset!.split(", ");
+    expect(candidates.map((candidate) => candidate.split(" ")[1])).toEqual(["512w", "1024w", "1100w"]);
+    for (const candidate of candidates.slice(0, 2)) {
+      const [url, label] = candidate.split(" ");
+      const response = await app.request(url);
+      expect(response.headers.get("etag")).toBe(`"${asset.hash}.w${Number.parseInt(label)}.q80.v2s"`);
+      expect(await pictureOf(response)).toMatchObject({ width: Number.parseInt(label), format: "webp" });
+    }
+    const plain = await app.request(`/media/${asset.id}`);
+    expect(plain.headers.get("content-type")).toBe("image/avif");
+    expect((await plain.arrayBuffer()).byteLength).toBe(picture.byteLength);
+  });
+
   test("a copy is made once and then read from the cache", async () => {
     await (await app.request(`/media/${id}?w=512`)).arrayBuffer();
     const files = await fs.readdir(path.join(cacheDir, id));
-    expect(files).toEqual([`${hash}.w512.q90.v1.webp`]);
+    expect(files).toEqual([`${hash}.w512.q90.v2s.webp`]);
     // Overwrite the cached copy: a second request must answer it, not resize.
     await fs.writeFile(path.join(cacheDir, id, files[0]), "cached");
     expect(await (await app.request(`/media/${id}?w=512`)).text()).toBe("cached");
@@ -82,13 +99,13 @@ describe("resized images on /media", () => {
 
   test("lossless is a different copy", async () => {
     const response = await app.request(`/media/${id}?w=512&lossless=true`);
-    expect(response.headers.get("etag")).toBe(`"${hash}.w512.lossless.v1"`);
+    expect(response.headers.get("etag")).toBe(`"${hash}.w512.lossless.v2s"`);
     expect((await pictureOf(response)).width).toBe(512);
   });
 
   test("If-None-Match on the copy's ETag is a 304", async () => {
     const response = await app.request(`/media/${id}?w=1024`, {
-      headers: { "if-none-match": `"${hash}.w1024.q90.v1"` },
+      headers: { "if-none-match": `"${hash}.w1024.q90.v2s"` },
     });
     expect(response.status).toBe(304);
   });
@@ -108,7 +125,7 @@ describe("resized images on /media", () => {
     await (await app.request(`/media/${id}?w=512`)).arrayBuffer();
     const replaced = await service.media.replaceContent(id, "hero.png", TestPictures.photo(800, 800));
     const response = await app.request(`/media/${id}?w=512`);
-    expect(response.headers.get("etag")).toBe(`"${replaced.hash}.w512.q90.v1"`);
+    expect(response.headers.get("etag")).toBe(`"${replaced.hash}.w512.q90.v2s"`);
     expect(await pictureOf(response)).toMatchObject({ width: 512, height: 512 });
   });
 
@@ -124,7 +141,7 @@ describe("resized images on /media", () => {
     const response = await app.request(`/media/${pdf.id}?w=512`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/pdf");
-    expect(response.headers.get("etag")).toBe(`"${pdf.hash}.w512.q90.v1"`);
+    expect(response.headers.get("etag")).toBe(`"${pdf.hash}.w512.q90.v2s"`);
     expect(await response.text()).toBe("%PDF-1.7");
     expect(pdf.srcset).toBeUndefined();
   });

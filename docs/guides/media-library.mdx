@@ -112,7 +112,7 @@ Add `?w=` to an image's URL to get a smaller WebP copy, so a phone does not down
 | Parameter | Values | What you get |
 |---|---|---|
 | `w` | `512`, `1024`, `2048`, `4096` | A WebP that many pixels wide. Never wider than the original. |
-| `lossless` | `true` | A lossless copy instead of the default (quality 90). Needs `w`. |
+| `lossless` | `true` | A lossless copy instead of the default (quality 90, or 80 for an AVIF). Needs `w`. |
 
 Each asset's record in the media API (`GET /api/media/{id}`) has a ready-made `srcset`, plus its `width` and `height`. Use them as they are:
 
@@ -126,6 +126,8 @@ Each asset's record in the media API (`GET /api/media/{id}`) has a ready-made `s
 Use the `srcset` field rather than adding `?w=` to the asset's `url`. With a public S3 bucket, `url` points at the bucket, which cannot resize.
 
 Each copy is made the first time it is asked for, then kept on the server's disk. A file that cannot be resized (a GIF, an SVG, a PDF, a damaged image) is sent as it was uploaded. Images uploaded before your server had this feature have no `srcset` until you run `silo media measure` once.
+
+AVIF images are resized by the Docker image and by a source install with `sharp`. The Homebrew, RPM and downloaded binaries send an AVIF as it was uploaded. If your AVIFs were uploaded before your server could resize them, run `silo media measure` once.
 
 ## Folder management
 

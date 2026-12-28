@@ -26,7 +26,7 @@ describe("FsMediaImageCache", () => {
 
   /** `count` variant names of the current upload "hash". */
   const names = (count: number) =>
-    ["q90", "lossless"].flatMap((quality) => MediaImageDefaults.Widths.map((width) => `hash.w${width}.${quality}.v1`)).slice(0, count);
+    ["q90", "lossless"].flatMap((quality) => MediaImageDefaults.Widths.map((width) => `hash.w${width}.${quality}.v2s`)).slice(0, count);
 
   const other = "01OTHERASSET";
 
@@ -55,7 +55,7 @@ describe("FsMediaImageCache", () => {
   }
 
   test("a copy written is read back whole", async () => {
-    const variant = MediaImageVariant.of("hash1", lossy);
+    const variant = MediaImageVariant.of("hash1", lossy, "image/png");
     await cache.write(asset, variant, new Uint8Array([1, 2, 3, 4]));
     const read = await cache.read(asset, variant);
     if (read?.kind !== "copy") throw new Error(`read ${read?.kind}`);
@@ -64,7 +64,7 @@ describe("FsMediaImageCache", () => {
   });
 
   test("a remembered fallback reads as the upload, and nothing written reads as nothing", async () => {
-    const variant = MediaImageVariant.of("hash1", lossy);
+    const variant = MediaImageVariant.of("hash1", lossy, "image/png");
     expect(await cache.read(asset, variant)).toBeNull();
     await cache.write(asset, variant, null);
     expect(await cache.read(asset, variant)).toEqual({ kind: "upload" });
@@ -72,7 +72,7 @@ describe("FsMediaImageCache", () => {
 
   test("a hash with characters a file name cannot hold is cached under its own sha256", async () => {
     for (const hash of ["2a5c-legacy", "../../etc", "caf\u00e9 key", ""]) {
-      const variant = MediaImageVariant.of(hash, lossy);
+      const variant = MediaImageVariant.of(hash, lossy, "image/png");
       await cache.write(asset, variant, new Uint8Array([1]));
       expect(await cache.read(asset, variant)).not.toBeNull();
       expect(MediaImageVariant.hashOf(variant)).toBe(MediaImageVariant.key(hash));
@@ -88,11 +88,11 @@ describe("FsMediaImageCache", () => {
   });
 
   test("the sweep keeps current copies and drops gone assets, old uploads and old encoders", async () => {
-    const current = MediaImageVariant.of("hash2", lossy);
+    const current = MediaImageVariant.of("hash2", lossy, "image/png");
     await cache.write(asset, current, new Uint8Array([1]));
-    await cache.write(asset, MediaImageVariant.of("hash1", lossy), new Uint8Array([1]));
+    await cache.write(asset, MediaImageVariant.of("hash1", lossy, "image/png"), new Uint8Array([1]));
     await cache.write(asset, "hash2.w1024.q90.v0", new Uint8Array([1]));
-    await cache.write("01GONE", MediaImageVariant.of("hashx", lossy), new Uint8Array([1]));
+    await cache.write("01GONE", MediaImageVariant.of("hashx", lossy, "image/png"), new Uint8Array([1]));
 
     const result = await cache.sweep(new Map([[asset, "hash2"]]));
     expect(result.removed).toBe(3);

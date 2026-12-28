@@ -1,4 +1,5 @@
 import { deflateSync } from "node:zlib";
+import sharp from "sharp";
 
 /**
  * Pictures made in memory for the image tests, so no binary fixture is
@@ -36,6 +37,12 @@ export class TestPictures {
   static async as(png: Uint8Array, format: "jpeg" | "webp", quality = 95): Promise<Uint8Array> {
     const image = new Bun.Image(png);
     return format === "jpeg" ? image.jpeg({ quality }).bytes() : image.webp({ quality }).bytes();
+  }
+
+  /** An AVIF of the same picture. Through sharp: `Bun.Image` cannot write one
+   *  on Linux. */
+  static async avif(png: Uint8Array, quality = 60): Promise<Uint8Array> {
+    return new Uint8Array(await sharp(png).avif({ quality, effort: 0 }).toBuffer());
   }
 
   /**

@@ -1013,7 +1013,7 @@ when it awaited a refused `PgStore.open` after the conformance run, so the
 Postgres-only tests take a rejection with a plain `try`/`catch`
 (resources/context/code-design.md, Tests).
 
-### 6.7 Resized images for `srcset` (D120)
+### 6.7 Resized images for `srcset` (D120, D121)
 
 A page that shows an upload through `<img srcset>` wants the same picture at a
 few widths, so a phone fetches a small file and a wide screen a large one.
@@ -1052,11 +1052,11 @@ and gets its upload.
   offered instead of being sent a PNG, and so that each stays free to mean
   something later without changing what an existing URL returns.
 - **The upload itself, as a plain `/media/<id>` would send it,** when the
-  asset is not a JPEG, PNG or WebP (an SVG is a document, a GIF may be
-  animated and only its first frame decodes, AVIF and HEIC do not decode on
-  Linux, a video or a PDF is not a picture); when it is larger than 64 MiB or
-  50 megapixels; when the decoder rejects it; when the runtime has no
-  `Bun.Image`; and when a copy at the upload's own width would not be
+  asset is not a JPEG, PNG, WebP or AVIF (an SVG is a document, a GIF may be
+  animated and only its first frame decodes, a video or a PDF is not a
+  picture); when it is an AVIF and sharp is not installed (D121); when it is larger than 64 MiB or
+  50 megapixels; when the decoder rejects it; when there is
+  neither sharp nor `Bun.Image`; and when a copy at the upload's own width would not be
   **smaller** than the upload. The last is measured, not hypothetical: a
   177 KB WebP photo, 1750 px wide, re-encoded at full width came out at
   223 KB. A copy that is narrower than the upload is always served, even in
@@ -1073,8 +1073,7 @@ cache can be asked to fill and the CPU a crawler can be asked to spend.
   upload "up to 4096"), which match the breakpoints `srcset` is written for.
   A free width would let `?w=1`, `?w=2`, … mint a new copy per request.
 - *Width only.* A `srcset` candidate is described by its width (`1024w`), and
-  `Bun.Image` resizes to fit inside a box or stretches to fill it; it does not
-  crop. A height would need cropping written here and a rule for what it
+  `Bun.Image`, where it is the engine, does not crop. A height would need cropping written here and a rule for what it
   means beside a width, for a use nobody has yet named.
 - *Quality 90, or lossless.* Chosen by eye on a photograph of a person and on
   flat illustrations, for libraries whose uploads are high-quality originals.
@@ -1082,10 +1081,12 @@ cache can be asked to fill and the CPU a crawler can be asked to spend.
   twice 80, while 95 was also the setting most likely to come out larger than
   an already-compressed upload. Lossless is Framer's "Auto (Lossless)": several
   times larger, for pictures where every pixel matters. A free quality is up to
-  a hundred copies per width.
+  a hundred copies per width. **An AVIF's copies are made at 80** (D121): the
+  upload is already compressed hard, and at 90 copies of two of twelve Learn
+  covers at 1024 px matched or outweighed their uploads.
 - *WebP only.* Every current browser decodes it, it has a lossless mode, and
-  `Bun.Image` encodes it on every platform. AVIF encodes only on macOS and
-  Windows, so it would work on a laptop and fail on the Docker image. Choosing
+  both engines encode it on every platform. `Bun.Image` encodes AVIF only on
+  macOS and Windows, so the format would depend on the install. Choosing
   the format from `Accept` would put `Vary: Accept` on the answer, which many
   CDNs either ignore or treat as uncacheable, for a format no current browser
   lacks.
@@ -1104,9 +1105,9 @@ directory per asset:
 
 ```
 cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
-  <sha256>.w1024.q90.v1.webp       a lossy 1024 px copy
-  <sha256>.w2048.lossless.v1.webp  a lossless 2048 px copy
-  <sha256>.w4096.q90.v1.original   empty: this size is served as the upload
+  <sha256>.w1024.q90.v2s.webp       a lossy 1024 px copy
+  <sha256>.w2048.lossless.v2s.webp  a lossless 2048 px copy
+  <sha256>.w4096.q90.v2s.original   empty: this size is served as the upload
 ```
 
 - **Never stale.** A request is resolved against the catalog first, exactly as
@@ -1197,7 +1198,7 @@ somewhere else.
 
 - `Content-Type: image/webp`, and `Content-Length`, since the copy's size is
   known.
-- `ETag: "<hash>.w<width>.<q90|lossless>.v1"`. It names the URL's answer, so it
+- `ETag: "<hash>.w<width>.<q90|q80|lossless>.v2s"`. It names the URL's answer, so it
   is stable even where that answer is the upload itself, and an
   `If-None-Match` is answered `304` from the catalog alone, before the cache is
   opened or anything is resized.
@@ -1279,14 +1280,14 @@ are. Besides making the `srcset` honest, they let a site write `width` and
 arrives and the page does not shift; the headless CMSs a site is likely to
 compare silo with record the same two numbers.
 
-- **Measured from the bytes, upright.** `Bun.Image`'s `metadata()` reads the
+- **Measured from the bytes, upright.** The engine reads the
   header alone and applies the EXIF orientation first, so a phone photo
   stored sideways is recorded as the portrait it is (checked: a 300 × 100 JPEG
   carrying orientation 6 reports 100 × 300).
 - **Measured when the bytes arrive**: on upload, outside the write lock, and
   on replace (D67), where the old pair is dropped and the new one measured
-  rather than spread forward from the old record. Only for JPEG, PNG and
-  WebP, and never past the byte ceiling. `silo media reconcile` does not
+  rather than spread forward from the old record. Only for JPEG, PNG,
+  WebP and, with sharp, AVIF, and never past the byte ceiling. `silo media reconcile` does not
   measure the pre-D23 blobs it adopts: it lists the store and reads no bytes,
   and `measure` covers them. A failed
   measurement leaves both absent and does not fail the write: the upload is
@@ -1310,8 +1311,10 @@ compare silo with record the same two numbers.
 | File | What it owns |
 |---|---|
 | `core/media/media-image-request.ts` | `MediaImageRequest.parse(query)`: the two parameters, the three refused names, the `400`s |
-| `core/media/media-image-defaults.ts` | The widths, quality 90, the size and pixel ceilings, the encoder version, the eligible types |
-| `core/media/media-image-encoder.ts` | The one class that calls `Bun.Image`, and maps its `ERR_IMAGE_*` codes to "serve the upload" |
+| `core/media/media-image-defaults.ts` | The widths, the qualities, the size and pixel ceilings, the encoder version |
+| `core/media/media-image-encoder.ts` | Measures, resizes and decides between the copy and the upload |
+| `core/media/media-image-engine.ts`, `media-image-engines.ts` | The engine interface; the one engine this process uses, and the types it resizes (D121) |
+| `core/media/sharp-image-engine.ts`, `bun-image-engine.ts` | The only classes that call sharp and `Bun.Image`, each mapping its library's errors to "serve the upload" |
 | `core/media/media-image-outcome.ts` | A WebP copy, or the reason the upload is served instead (`type`, `size`, `runtime`, `rejected`, `not-smaller`) |
 | `core/media/media-image-variant.ts`, `media-image-answer.ts` | A copy's name and `ETag`; what the route sends |
 | `core/ports/media-image-cache.ts` | The cache interface |
@@ -1322,7 +1325,7 @@ compare silo with record the same two numbers.
 | `http/routes/media-stream-routes.ts` | `GET /media/:idOrKey`, moved out of `media-routes.ts` (359 lines) as `MediaArchiveRoutes` was, branching on whether the request names a width |
 | `cli/runtime/media-image-cache-sweep-timer.ts` | The hourly sweep, started by `serve` |
 | `core/media/media-srcset.ts` | `MediaSrcset.for(route, asset)`: the candidates narrower than the upload and one at its width, or nothing when a label could be wrong |
-| `core/media/media-image-measure.ts` | `MediaImageMeasure.of(bytes, contentType)`: the upright width and height from `Bun.Image`'s `metadata()`, or nothing |
+| `core/media/media-image-measure.ts` | `MediaImageMeasure.of(bytes, contentType)`: the upright width and height from the engine, or nothing |
 | `core/media/media-asset.ts` | Gains the optional `width` and `height`; `MediaCatalog.toAsset` reads them, numbers only |
 | `core/services/media/media-asset-service.ts` | Upload and replace measure the bytes; replace drops the old pair before measuring |
 | `core/services/media/media-measurer.ts`, `core/media/media-measure-result.ts` | `silo media measure`: the one-off fill for assets without a size, on `MediaRekeyer`'s shape |
@@ -1337,11 +1340,28 @@ ceiling or the quality (both fixed constants until someone needs another
 value); a `srcset` beside media fields in entries, which would need an
 opt-in on every entry read to stay backward compatible. Each is additive.
 
+**Two engines (D121).** sharp resizes wherever it is installed, and
+`Bun.Image` where it is not. `Bun.Image` has no AVIF decoder on Linux, which is
+where silo runs; sharp does. sharp is an *optional* dependency because its
+native library cannot live inside the single-file executables: those are
+compiled with `--external sharp`, resize as they did before, and serve an AVIF
+as uploaded with no `srcset`. The Dockerfile resizes an AVIF during the build,
+so an image without a working sharp is never shipped.
+
+- The choice is made once per process, on first use.
+- The engine is part of a copy's name and `ETag` (`v2s`, `v2b`), so moving an
+  install from one to the other never serves, or `304`s to, the other's answer.
+- Only the JPEG, PNG, WebP and HEIF/AVIF loaders are left on. An upload's type
+  comes from its name (D83), so otherwise an SVG named `.png` would be rendered.
+- One thread per picture and no libvips cache: the gate rations resizes, and
+  copies have a cache of their own.
+- Prebuilt sharp decodes 8-bit AVIF only. A 10-bit one is served as uploaded.
+
 **The runtime.** `Bun.Image` first ships in Bun 1.3.14, and the docs say 1.3
 or later. CI, the release builds and the Dockerfile already run 1.4.5, so the
 stated minimum becomes 1.4.5 in `README.md`, `apps/admin/README.md`,
 `docs/guides/deployment.mdx` and `docs/quickstart.mdx`. A runtime without
-`Bun.Image` serves uploads unresized rather than failing.
+either engine serves uploads unresized rather than failing.
 
 **Tests.** `test/http/media-images.test.ts`, on the `media-delivery.test.ts`
 pattern (a real service over a temp SQLite store and media directory): the

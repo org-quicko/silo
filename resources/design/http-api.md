@@ -217,7 +217,7 @@ claim names a path, so it covers an implied folder and one not made yet.
 ```
 
 `width` and `height` are the picture's upright size, measured on upload and
-replace for a JPEG, PNG or WebP and absent otherwise (D120, storage §6.7).
+replace for a JPEG, PNG, WebP or (with sharp, D121) AVIF and absent otherwise (D120, storage §6.7).
 `silo media measure` fills them in for assets stored before D120.
 
 `blob_key` is a stored field, so the policy that generates it is one function

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ValidationError } from "@silo/shared/validation-error";
 import { MediaImageDefaults } from "../../src/core/media/media-image-defaults";
+import { MediaImageEngines } from "../../src/core/media/media-image-engines";
 import { MediaImageRequest } from "../../src/core/media/media-image-request";
 
 /** The `400` a request should get, or a failure naming what it got instead. */
@@ -83,16 +84,16 @@ describe("MediaImageRequest", () => {
   });
 });
 
-describe("MediaImageDefaults.resizable", () => {
-  test("JPEG, PNG and WebP can be resized, whatever the case or parameters", () => {
-    for (const type of ["image/jpeg", "image/png", "image/webp", "IMAGE/PNG", "image/jpeg; charset=binary"]) {
-      expect(MediaImageDefaults.resizable(type)).toBe(true);
+describe("MediaImageEngines.resizable", () => {
+  test("JPEG, PNG, WebP and AVIF can be resized, whatever the case or parameters", () => {
+    for (const type of ["image/jpeg", "image/png", "image/webp", "image/avif", "IMAGE/PNG", "image/jpeg; charset=binary"]) {
+      expect(MediaImageEngines.resizable(type)).toBe(true);
     }
   });
 
   test("every other type is served as uploaded", () => {
-    for (const type of ["image/gif", "image/svg+xml", "image/avif", "image/heic", "video/mp4", "application/pdf", ""]) {
-      expect(MediaImageDefaults.resizable(type)).toBe(false);
+    for (const type of ["image/gif", "image/svg+xml", "image/heic", "video/mp4", "application/pdf", ""]) {
+      expect(MediaImageEngines.resizable(type)).toBe(false);
     }
   });
 });
