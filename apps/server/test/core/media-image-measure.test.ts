@@ -43,6 +43,7 @@ describe("MediaImageMeasure", () => {
 
   test("past either ceiling, no size is recorded", async () => {
     expect(await MediaImageMeasure.of(TestPictures.claiming(10_000, 10_000), "image/png")).toBeNull();
+    expect(await MediaImageMeasure.of(await TestPictures.claimingAvif(4096, 3073), "image/avif")).toBeNull();
     const huge = new Uint8Array(MediaImageDefaults.MaxSourceBytes + 1);
     expect(await MediaImageMeasure.of(huge, "image/png")).toBeNull();
   });

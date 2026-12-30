@@ -23,8 +23,8 @@ import { MediaImageGate } from "./media-image-gate";
  */
 export class MediaImageDelivery {
   /** Fallbacks that hold for as long as the upload's bytes do, so the cache
-   *  remembers them. A missing engine is the runtime's, not the bytes',
-   *  and an upgraded server should try again. */
+   *  remembers them. A type without an engine is the install's, not the
+   *  bytes', and an upgraded server should try again. */
   private static readonly Remembered: readonly MediaImageFallback[] = ["size", "rejected", "not-smaller"];
 
   private readonly context: ServiceContext;
@@ -114,7 +114,7 @@ export class MediaImageDelivery {
 
   /** Checked from the catalog before anything is read. */
   private static resizable(asset: MediaAsset): boolean {
-    return MediaImageEngines.resizable(asset.content_type) && asset.size <= MediaImageDefaults.MaxSourceBytes;
+    return MediaImageEngines.for(asset.content_type) !== null && asset.size <= MediaImageDefaults.MaxSourceBytes;
   }
 
   /** `hero-1024.webp`: what a `?download=true` saves as. */

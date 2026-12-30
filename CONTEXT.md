@@ -71,8 +71,8 @@ needs one); `docs/` is the public Mintlify site.
   stats modal (D106). A JPEG, PNG, WebP or AVIF record carries its upright `width`
   and `height`, measured on upload and replace; `silo media measure` fills
   in older ones. `?w=512|1024|2048|4096` answers a WebP copy that wide (or
-  `lossless=true`), made with sharp, or `Bun.Image` where sharp is not installed
-  (the binaries, which serve AVIF as uploaded, D121), on first request and kept in
+  `lossless=true`), made with `Bun.Image`, or for an AVIF with sharp (D121; the
+  binaries have no sharp and serve AVIF as uploaded), on first request and kept in
   `<data>/cache/images/`, outside the blob store and held under 1 GiB on
   every write; at most 2 resizes run at once. Each record carries a
   ready-made `srcset` on silo's own route, every URL versioned `&v=<hash8>`

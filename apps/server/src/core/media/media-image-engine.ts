@@ -1,28 +1,27 @@
 import type { MediaImageFallback } from "./media-image-outcome";
 import type { MediaImageSize } from "./media-image-measure";
-
-/** What an engine is asked to make: a WebP at most `width` wide, never
- *  enlarged. `quality` is ignored when `lossless` is set. */
-export interface MediaImageTarget {
-  width: number;
-  lossless: boolean;
-  quality: number;
-}
+import type { MediaImageSpec } from "./media-image-request";
 
 /**
- * A library that measures and resizes pictures (D121, storage §6.7).
+ * A library that measures and resizes some types of picture (D121,
+ * storage §6.7).
  *
  * Both methods apply the EXIF orientation first and refuse a picture past
- * `MaxSourcePixels`. They throw whatever the library throws; `refusal` says
- * what that means, and `undefined` means a bug rather than a bad picture.
+ * `maxPixels`. They throw whatever the library throws; `refusal` says what
+ * that means, and `undefined` means a fault rather than a bad picture.
  */
 export interface MediaImageEngine {
-  /** Part of every copy's name, so one engine's copy is never served as
-   *  another's. Letters only. */
+  /** Ends the name of every copy this engine makes, so its copies are never
+   *  served as another's. Letters only, or empty. */
   readonly tag: string;
-  /** The content types this engine decodes. */
+  /** The content types this engine decodes. No two engines share one. */
   readonly types: readonly string[];
+  /** The quality of its lossy copies. */
+  readonly quality: number;
+  /** Width times height past which it refuses a picture. */
+  readonly maxPixels: number;
   measure(upload: Uint8Array): Promise<MediaImageSize>;
-  webp(upload: Uint8Array, target: MediaImageTarget): Promise<MediaImageSize & { bytes: Uint8Array }>;
+  /** A WebP at most `spec.width` wide, never enlarged. */
+  webp(upload: Uint8Array, spec: MediaImageSpec): Promise<MediaImageSize & { bytes: Uint8Array }>;
   refusal(caught: unknown): MediaImageFallback | undefined;
 }

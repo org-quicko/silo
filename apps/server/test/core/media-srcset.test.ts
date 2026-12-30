@@ -95,6 +95,13 @@ describe("MediaSrcset", () => {
     expect(MediaSrcset.for(route, picture({ width: 10_000, height: 10_000 }))).toBeUndefined();
   });
 
+  test("an AVIF has a pixel ceiling of its own, below the other types'", () => {
+    const avif = { content_type: "image/avif", width: 4096 };
+    expect(labels(MediaSrcset.for(route, picture({ ...avif, height: 3072 })))).toEqual(["512w", "1024w", "2048w", "4096w"]);
+    expect(MediaSrcset.for(route, picture({ ...avif, height: 3073 }))).toBeUndefined();
+    expect(MediaSrcset.for(route, picture({ width: 4096, height: 3073 }))).toBeDefined();
+  });
+
   test("silo's own route, never the bucket's, even where url is the bucket's", () => {
     const bucket = "https://s3.example.com/silo-media";
     const links = MediaLinks.of({ extensions: ["*"] }, bucket, "");

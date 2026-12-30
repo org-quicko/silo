@@ -127,7 +127,7 @@ Use the `srcset` field rather than adding `?w=` to the asset's `url`. With a pub
 
 Each copy is made the first time it is asked for, then kept on the server's disk. A file that cannot be resized (a GIF, an SVG, a PDF, a damaged image) is sent as it was uploaded. Images uploaded before your server had this feature have no `srcset` until you run `silo media measure` once.
 
-AVIF images are resized by the Docker image and by a source install with `sharp`. The Homebrew, RPM and downloaded binaries send an AVIF as it was uploaded. If your AVIFs were uploaded before your server could resize them, run `silo media measure` once.
+AVIF images are resized by the Docker image and by a source install with `sharp`. The Homebrew, RPM and downloaded binaries send an AVIF as it was uploaded. So does every install when the AVIF is animated or has more than 4096 × 3072 pixels. A resized AVIF keeps its color profile; an HDR image without one can lose its colors, so upload that as sRGB. If your AVIFs were uploaded before your server could resize them, run `silo media measure` once.
 
 ## Folder management
 

@@ -23,10 +23,11 @@ export class MediaSrcset {
   static for(route: string, asset: MediaAsset): string | undefined {
     const width = asset.width;
     if (width === undefined || asset.height === undefined) return undefined;
-    if (!MediaImageEngines.resizable(asset.content_type)) return undefined;
+    const engine = MediaImageEngines.for(asset.content_type);
+    if (!engine) return undefined;
     // Past either ceiling every candidate would answer the whole upload.
     if (asset.size > MediaImageDefaults.MaxSourceBytes) return undefined;
-    if (width * asset.height > MediaImageDefaults.MaxSourcePixels) return undefined;
+    if (width * asset.height > engine.maxPixels) return undefined;
 
     // Part of every URL, so a replace (D67) is new URLs and no browser or CDN
     // reuses an old copy, fresh for an hour, under the new picture's labels.

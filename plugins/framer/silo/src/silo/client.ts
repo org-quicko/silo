@@ -14,7 +14,8 @@ export interface SiloAsset {
   created_at: string;
   /**
    * Smaller copies of an image for `<img srcset>`, as absolute URLs. Silo 1.9.0 and later send it
-   * for a JPEG, PNG or WebP whose size it knows; other files and older Silos have none.
+   * for a JPEG, PNG or WebP whose size it knows, and later ones for an AVIF the server can resize;
+   * other files and older Silos have none.
    */
   srcset?: string;
 }

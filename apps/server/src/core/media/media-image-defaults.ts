@@ -26,13 +26,17 @@ export class MediaImageDefaults {
    *  dimensions costs nothing. */
   static readonly MaxSourcePixels = 50_000_000;
 
+  /** The same for an AVIF, whose decoder needs about 20 MB a megapixel: two
+   *  of these at once stay under two PNGs at `MaxSourcePixels` (D121). */
+  static readonly MaxAvifPixels = 4096 * 3072;
+
   /** The tallest or widest picture WebP can hold. A copy whose height would
    *  pass it cannot be made, so the `srcset` never offers one. */
   static readonly MaxWebpSide = 16383;
 
   /** Part of every cached copy's name and `ETag`. Raised when the encoder's
    *  output changes, so no copy made the old way is served again. */
-  static readonly EncoderVersion = 2;
+  static readonly EncoderVersion = 1;
 
   /** The most disk the cache of copies may hold. The hourly sweep removes
    *  the oldest copies past it, down to 90%. */

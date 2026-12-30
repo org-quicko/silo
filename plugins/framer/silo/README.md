@@ -40,7 +40,8 @@ menu at the top.
   settings stay as they were.
 
 On Silo 1.9.0 or later, a placed JPEG, PNG or WebP also carries Silo's smaller copies of it, so
-phones download a small one instead of the original. Layers placed before plugin 0.2.0 get them
+phones download a small one instead of the original. Later versions do the same for an AVIF, where
+the server can resize it. Layers placed before plugin 0.2.0 get them
 when you swap the file again. An image Silo doesn't know the size of is still shown whole: ask
 your Silo admin to run `silo media measure`.
 

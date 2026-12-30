@@ -7,11 +7,13 @@
 - **AVIF uploads are resized, with sharp (D121, 2026-12-28).** `/media/{id}?w=`
   answers a WebP copy of an AVIF, at quality 80, and its record carries
   `width`, `height` and `srcset`. sharp is an optional dependency of the
-  server and the engine for every type where it is installed, the Docker image
-  included, whose build now fails if sharp cannot resize an AVIF, and `compose.yml`
-  uploads an AVIF to the running image and checks its 512-pixel copy. The
-  single-file binaries keep `Bun.Image` and serve an AVIF as uploaded.
-  `EncoderVersion` is 2, so every cached copy is made again once. Run
+  server and the engine for AVIF alone: `Bun.Image` keeps JPEG, PNG and WebP,
+  whose copies and `ETag`s do not change. The Docker image has sharp, its build
+  now fails if sharp cannot resize an AVIF, and `compose.yml` uploads an AVIF to
+  the running image and checks its 512-pixel copy. The single-file binaries
+  never load sharp, not even one in the folder they are run in, and serve an
+  AVIF as uploaded. An AVIF past 4096 × 3072 pixels, a HEIC and an AVIF
+  sequence are served whole. `silo serve` logs the types it resizes. Run
   `silo media measure` once for AVIFs already in a library.
 
 - **1.9.1 has a release note; older notes removed (2026-12-15).**

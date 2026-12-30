@@ -3,7 +3,6 @@ import type { MediaImageEngine } from "./media-image-engine";
 import { MediaImageEngines } from "./media-image-engines";
 import type { MediaImageFallback, MediaImageOutcome } from "./media-image-outcome";
 import type { MediaImageSpec } from "./media-image-request";
-import { MediaImageVariant } from "./media-image-variant";
 
 /**
  * Turns an upload into a resized copy, or a reason to send the upload (D120,
@@ -28,17 +27,16 @@ export class MediaImageEncoder {
     upload: Uint8Array,
     contentType: string,
     spec: MediaImageSpec,
-    engine: MediaImageEngine | null = MediaImageEngines.current()
+    engine: MediaImageEngine | null = MediaImageEngines.for(contentType)
   ): Promise<MediaImageOutcome> {
-    if (!engine) return MediaImageEncoder.fallback("runtime");
-    if (!engine.types.includes(MediaImageEngines.essence(contentType))) return MediaImageEncoder.fallback("type");
+    if (!engine) return MediaImageEncoder.fallback("type");
     if (upload.byteLength > MediaImageDefaults.MaxSourceBytes) return MediaImageEncoder.fallback("size");
 
     try {
       // The header alone, upright: what the `srcset` label for the full
       // width was written from.
       const source = await engine.measure(upload);
-      const copy = await engine.webp(upload, { ...spec, quality: MediaImageVariant.quality(contentType) });
+      const copy = await engine.webp(upload, spec);
 
       // At the upload's own width, a copy no smaller than the upload is worse
       // in every way: more bytes, and a second lossy generation of a picture

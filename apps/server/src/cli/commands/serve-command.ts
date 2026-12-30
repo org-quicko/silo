@@ -1,6 +1,7 @@
 import type { Config } from "../../config/config";
 import { HttpDefaults } from "../../config/http-defaults";
 import { WebhooksDefaults } from "../../config/webhooks-defaults";
+import { MediaImageEngines } from "../../core/media/media-image-engines";
 import { SiloServer } from "../../http/server";
 import { SiloRuntime } from "../runtime/silo-runtime";
 import { MediaImageCacheSweepTimer } from "../runtime/media-image-cache-sweep-timer";
@@ -235,6 +236,7 @@ export class ServeCommand {
       data: config.storage.path,
       pid: process.pid,
     });
+    logger.info("resizing images", MediaImageEngines.summary());
 
     let stopping = false;
     const shutdown = async (code = 0) => {
