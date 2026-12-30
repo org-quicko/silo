@@ -4,6 +4,13 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **Archives are read and written with tar 8 (2026-12-30).** An error thrown in
+  an extraction's filter now stops it, so `ArchiveExtractor` calls `tar.x`
+  instead of driving an `Unpack` by hand. The two `[transfer]` ceilings, the
+  `413 archive_too_large` and its message do not change. tar 8 has its own
+  types, so `@types/tar` is gone. `bun audit` listed 22 reports against tar
+  7.5.24 and now lists none.
+
 - **AVIF uploads are resized, with sharp (D121, 2026-12-28).** `/media/{id}?w=`
   answers a WebP copy of an AVIF, at quality 80, and its record carries
   `width`, `height` and `srcset`. sharp is an optional dependency of the
