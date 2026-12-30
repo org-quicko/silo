@@ -23,8 +23,6 @@ interface Props {
     poster: string
     resolution: Resolution
     lossless: boolean
-    /** The `sizes` attribute for the picture. Empty uses a default made from `loading`. */
-    sizes: string
     /** Silo's smaller copies of the image, set by the plugin when it places or swaps a file. */
     siloSrcset: string
     /** The Silo URL `siloSrcset` was made for. */
@@ -106,9 +104,11 @@ export default function SiloMedia(props: Props) {
         <img
             src={imageSrc}
             srcSet={srcset || undefined}
-            // Without a setting, "auto" lets the browser use the layer's drawn width, for lazy
-            // images only.
-            sizes={srcset ? props.sizes.trim() || (loading === "lazy" ? "auto, 100vw" : "100vw") : undefined}
+            // "auto" lets the browser use the layer's drawn width, for lazy images only. An eager
+            // image is fetched before the page has a layout, so only "100vw" is safe: it can pick
+            // a larger copy than needed, never a smaller one, and measuring afterwards would
+            // download the picture twice.
+            sizes={srcset ? (loading === "lazy" ? "auto, 100vw" : "100vw") : undefined}
             alt={alt}
             loading={loading}
             decoding="async"
@@ -132,7 +132,6 @@ SiloMedia.defaultProps = {
     poster: "",
     resolution: "auto",
     lossless: false,
-    sizes: "",
     siloSrcset: "",
     siloSrcsetFor: "",
 }
@@ -237,14 +236,6 @@ addPropertyControls(SiloMedia, {
         title: "Lossless",
         description: "Has no effect when Resolution is Full.",
         hidden: (props: Props) => props.kind === "video",
-    },
-    sizes: {
-        type: ControlType.String,
-        title: "Image Sizes",
-        placeholder: "auto, 100vw",
-        description:
-            "How wide the picture shows, for Auto resolution. For example (min-width: 1200px) 600px, 100vw. Empty picks from Loading.",
-        hidden: (props: Props) => props.kind === "video" || props.resolution !== "auto",
     },
     loading: {
         type: ControlType.Enum,

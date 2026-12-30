@@ -50,10 +50,10 @@ needs; **Small**, **Medium** and **Large** always load one copy 512, 1024 or 204
 wider than the original; **Full** loads the original file. **Lossless** still compresses the copy
 but loses no detail, so it is larger than the default.
 
-**Image Sizes** (Auto only) tells the browser how wide the picture shows, which decides the copy it
-takes, for example `(min-width: 1200px) 600px, 100vw`. Left empty, a lazy image uses `auto, 100vw`
-(the drawn width) and an eager one `100vw`, which can pick a larger copy than a small cover needs:
-set it for eager images that don't fill the screen.
+Under **Auto** the browser chooses from the screen's width and density. A lazy image also uses its
+drawn width, where the browser supports `sizes="auto"`. An eager image is fetched before the page
+is laid out, so it assumes it fills the screen (`100vw`): that can pick a larger copy than a
+small cover needs, never a smaller one.
 
 ### Use it in the CMS
 
@@ -63,7 +63,7 @@ set it for eager images that don't fill the screen.
 3. On the collection's page, add a Silo Media layer and connect its **Silo URL** control to the
    field.
 
-**Resolution**, **Lossless** and **Image Sizes** can be set on the layer or connected to CMS
+**Resolution** and **Lossless** can be set on the layer or connected to CMS
 fields of their own, so each item can have its own. A CMS field holds only the URL, so with
 **Auto** the component builds 512, 1024 and 2048px wide copies from it, for a Silo image link
 (`…/media/<id>`). Silo doesn't enlarge, so a smaller original answers each as itself. Links to a
