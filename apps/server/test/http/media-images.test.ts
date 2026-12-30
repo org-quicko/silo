@@ -6,6 +6,7 @@ import type { Hono } from "hono";
 import { FsMediaImageCache } from "../../src/adapters/cache/fs-media-image-cache";
 import { SqliteStore } from "../../src/adapters/storage/sqlite/sqlite-store";
 import { MediaImageBusyError } from "../../src/core/errors/media-image-busy-error";
+import { SharpImageEngine } from "../../src/core/media/sharp-image-engine";
 import { MediaImageGate } from "../../src/core/services/media/media-image-gate";
 import { SiloService } from "../../src/core/services/silo-service";
 import { SiloServer } from "../../src/http/server";
@@ -51,7 +52,7 @@ describe("resized images on /media", () => {
     const response = await app.request(`/media/${id}?w=1024`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/webp");
-    expect(response.headers.get("etag")).toBe(`"${hash}.w1024.q90.v2s"`);
+    expect(response.headers.get("etag")).toBe(`"${hash}.w1024.q90.v1"`);
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("content-security-policy")).toContain("sandbox");
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
@@ -80,7 +81,7 @@ describe("resized images on /media", () => {
     for (const candidate of candidates.slice(0, 2)) {
       const [url, label] = candidate.split(" ");
       const response = await app.request(url);
-      expect(response.headers.get("etag")).toBe(`"${asset.hash}.w${Number.parseInt(label)}.q80.v2s"`);
+      expect(response.headers.get("etag")).toBe(`"${asset.hash}.w${Number.parseInt(label)}.q80.v1s"`);
       expect(await pictureOf(response)).toMatchObject({ width: Number.parseInt(label), format: "webp" });
     }
     const plain = await app.request(`/media/${asset.id}`);
@@ -88,10 +89,23 @@ describe("resized images on /media", () => {
     expect((await plain.arrayBuffer()).byteLength).toBe(picture.byteLength);
   });
 
+  test("a fault while resizing is a 500 that is not remembered, so the next request tries again", async () => {
+    const asset = await service.media.save("cover.avif", await TestPictures.avif(TestPictures.photo(1100, 700)));
+    const fault = spyOn(SharpImageEngine.prototype, "webp").mockRejectedValueOnce(new Error("vips_malloc: out of memory"));
+    try {
+      expect((await app.request(`/media/${asset.id}?w=512`)).status).toBe(500);
+      const response = await app.request(`/media/${asset.id}?w=512`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("image/webp");
+    } finally {
+      fault.mockRestore();
+    }
+  });
+
   test("a copy is made once and then read from the cache", async () => {
     await (await app.request(`/media/${id}?w=512`)).arrayBuffer();
     const files = await fs.readdir(path.join(cacheDir, id));
-    expect(files).toEqual([`${hash}.w512.q90.v2s.webp`]);
+    expect(files).toEqual([`${hash}.w512.q90.v1.webp`]);
     // Overwrite the cached copy: a second request must answer it, not resize.
     await fs.writeFile(path.join(cacheDir, id, files[0]), "cached");
     expect(await (await app.request(`/media/${id}?w=512`)).text()).toBe("cached");
@@ -99,13 +113,13 @@ describe("resized images on /media", () => {
 
   test("lossless is a different copy", async () => {
     const response = await app.request(`/media/${id}?w=512&lossless=true`);
-    expect(response.headers.get("etag")).toBe(`"${hash}.w512.lossless.v2s"`);
+    expect(response.headers.get("etag")).toBe(`"${hash}.w512.lossless.v1"`);
     expect((await pictureOf(response)).width).toBe(512);
   });
 
   test("If-None-Match on the copy's ETag is a 304", async () => {
     const response = await app.request(`/media/${id}?w=1024`, {
-      headers: { "if-none-match": `"${hash}.w1024.q90.v2s"` },
+      headers: { "if-none-match": `"${hash}.w1024.q90.v1"` },
     });
     expect(response.status).toBe(304);
   });
@@ -125,7 +139,7 @@ describe("resized images on /media", () => {
     await (await app.request(`/media/${id}?w=512`)).arrayBuffer();
     const replaced = await service.media.replaceContent(id, "hero.png", TestPictures.photo(800, 800));
     const response = await app.request(`/media/${id}?w=512`);
-    expect(response.headers.get("etag")).toBe(`"${replaced.hash}.w512.q90.v2s"`);
+    expect(response.headers.get("etag")).toBe(`"${replaced.hash}.w512.q90.v1"`);
     expect(await pictureOf(response)).toMatchObject({ width: 512, height: 512 });
   });
 
@@ -141,7 +155,7 @@ describe("resized images on /media", () => {
     const response = await app.request(`/media/${pdf.id}?w=512`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/pdf");
-    expect(response.headers.get("etag")).toBe(`"${pdf.hash}.w512.q90.v2s"`);
+    expect(response.headers.get("etag")).toBe(`"${pdf.hash}.w512.q90.v1"`);
     expect(await response.text()).toBe("%PDF-1.7");
     expect(pdf.srcset).toBeUndefined();
   });

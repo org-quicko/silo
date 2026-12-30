@@ -92,7 +92,7 @@ export class MediaMeasurer {
   private static measurable(asset: MediaAsset): boolean {
     return (
       asset.state === "active" &&
-      MediaImageEngines.resizable(asset.content_type) &&
+      MediaImageEngines.for(asset.content_type) !== null &&
       asset.size <= MediaImageDefaults.MaxSourceBytes
     );
   }

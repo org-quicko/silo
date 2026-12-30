@@ -3,29 +3,44 @@ import type { MediaImageEngine } from "./media-image-engine";
 import { SharpImageEngine } from "./sharp-image-engine";
 
 /**
- * Picks the engine once per process: sharp where it is installed, else
- * `Bun.Image`, else none and every upload is served as it is (D121).
+ * The engines this process has, and which one a picture goes to:
+ * `Bun.Image` for JPEG, PNG and WebP, and sharp, where it is installed, for
+ * AVIF (D121). A type with no engine is served as uploaded.
  */
 export class MediaImageEngines {
-  private static chosen: MediaImageEngine | null | undefined;
+  private static loaded: readonly MediaImageEngine[] | undefined;
+  /** Why sharp is not among them, for the start log. */
+  private static withoutSharp: string | undefined;
 
   /** Loaded on first use, so a command that touches no picture never pays
    *  for sharp's native library. */
-  static current(): MediaImageEngine | null {
-    if (MediaImageEngines.chosen === undefined) {
-      MediaImageEngines.chosen =
-        SharpImageEngine.load() ?? (BunImageEngine.available() ? new BunImageEngine() : null);
+  static all(): readonly MediaImageEngine[] {
+    return (MediaImageEngines.loaded ??= MediaImageEngines.load());
+  }
+
+  /** The engine for a content type, or `null` when nothing here decodes it. */
+  static for(contentType: string): MediaImageEngine | null {
+    // `image/avif` out of `IMAGE/AVIF; charset=binary`.
+    const essence = contentType.split(";")[0].trim().toLowerCase();
+    return MediaImageEngines.all().find((engine) => engine.types.includes(essence)) ?? null;
+  }
+
+  /** What `silo serve` logs at start: the types resized here and, where AVIF
+   *  is not one, why. */
+  static summary(): { types: string; without_sharp?: string } {
+    const types = MediaImageEngines.all().flatMap((engine) => engine.types).join(" ");
+    const reason = MediaImageEngines.withoutSharp;
+    return reason === undefined ? { types } : { types, without_sharp: reason };
+  }
+
+  private static load(): MediaImageEngine[] {
+    const engines: MediaImageEngine[] = BunImageEngine.available() ? [new BunImageEngine()] : [];
+    try {
+      engines.push(SharpImageEngine.load());
+    } catch (caught) {
+      // sharp's own message goes on for several lines of install advice.
+      MediaImageEngines.withoutSharp = (caught instanceof Error ? caught.message : String(caught)).split("\n")[0];
     }
-    return MediaImageEngines.chosen;
-  }
-
-  /** Whether an asset of this content type can be resized here. */
-  static resizable(contentType: string): boolean {
-    return MediaImageEngines.current()?.types.includes(MediaImageEngines.essence(contentType)) ?? false;
-  }
-
-  /** `image/avif` out of `IMAGE/AVIF; charset=binary`. */
-  static essence(contentType: string): string {
-    return contentType.split(";")[0].trim().toLowerCase();
+    return engines;
   }
 }

@@ -107,9 +107,12 @@ export class BuildBinary {
       "--target",
       target.bunTarget,
       // Its native library cannot live inside one executable, so a binary
-      // resizes with `Bun.Image` and serves AVIF as uploaded (D121).
+      // serves AVIF as uploaded (D121). Left out of the bundle, and never
+      // looked for at runtime either: `SharpImageEngine.load` reads the flag.
       "--external",
       "sharp",
+      "--define",
+      "SILO_COMPILED=true",
       "--define",
       `SILO_VERSION=${JSON.stringify(version)}`,
       "--outfile",

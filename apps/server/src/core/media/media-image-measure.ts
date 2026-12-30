@@ -17,16 +17,14 @@ export interface MediaImageSize {
  */
 export class MediaImageMeasure {
   /**
-   * The size, or `null` when there is none to record: a type that is not
-   * resized, bytes past the ceiling, a runtime without an engine, or bytes
-   * the decoder refuses. Never throws, because a measurement that failed must
-   * not fail the upload it belongs to.
+   * The size, or `null` when there is none to record: a type no engine here
+   * resizes, bytes past the ceiling, or bytes the decoder refuses. Never
+   * throws, because a measurement that failed must not fail the upload it
+   * belongs to.
    */
   static async of(bytes: Uint8Array, contentType: string): Promise<MediaImageSize | null> {
-    if (!MediaImageEngines.resizable(contentType)) return null;
-    if (bytes.byteLength > MediaImageDefaults.MaxSourceBytes) return null;
-    const engine = MediaImageEngines.current();
-    if (!engine) return null;
+    const engine = MediaImageEngines.for(contentType);
+    if (!engine || bytes.byteLength > MediaImageDefaults.MaxSourceBytes) return null;
     try {
       const { width, height } = await engine.measure(bytes);
       return MediaImageMeasure.valid(width) && MediaImageMeasure.valid(height) ? { width, height } : null;

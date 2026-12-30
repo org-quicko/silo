@@ -1054,10 +1054,11 @@ and gets its upload.
 - **The upload itself, as a plain `/media/<id>` would send it,** when the
   asset is not a JPEG, PNG, WebP or AVIF (an SVG is a document, a GIF may be
   animated and only its first frame decodes, a video or a PDF is not a
-  picture); when it is an AVIF and sharp is not installed (D121); when it is larger than 64 MiB or
-  50 megapixels; when the decoder rejects it; when there is
-  neither sharp nor `Bun.Image`; and when a copy at the upload's own width would not be
-  **smaller** than the upload. The last is measured, not hypothetical: a
+  picture); when nothing here decodes its type, as for an AVIF without sharp
+  (D121); when it is larger than 64 MiB or 50 megapixels, or for an AVIF 12.6
+  (4096 × 3072); when the decoder rejects it, as it does an animated WebP; and
+  when a copy at the upload's own width would not be **smaller** than the
+  upload. The last is measured, not hypothetical: a
   177 KB WebP photo, 1750 px wide, re-encoded at full width came out at
   223 KB. A copy that is narrower than the upload is always served, even in
   the rare case it is not smaller: answering the full upload there would
@@ -1073,7 +1074,8 @@ cache can be asked to fill and the CPU a crawler can be asked to spend.
   upload "up to 4096"), which match the breakpoints `srcset` is written for.
   A free width would let `?w=1`, `?w=2`, … mint a new copy per request.
 - *Width only.* A `srcset` candidate is described by its width (`1024w`), and
-  `Bun.Image`, where it is the engine, does not crop. A height would need cropping written here and a rule for what it
+  `Bun.Image` resizes to fit inside a box or stretches to fill it; it does not
+  crop. A height would need cropping written here and a rule for what it
   means beside a width, for a use nobody has yet named.
 - *Quality 90, or lossless.* Chosen by eye on a photograph of a person and on
   flat illustrations, for libraries whose uploads are high-quality originals.
@@ -1086,7 +1088,11 @@ cache can be asked to fill and the CPU a crawler can be asked to spend.
   covers at 1024 px matched or outweighed their uploads.
 - *WebP only.* Every current browser decodes it, it has a lossless mode, and
   both engines encode it on every platform. `Bun.Image` encodes AVIF only on
-  macOS and Windows, so the format would depend on the install. Choosing
+  macOS and Windows. sharp could answer an AVIF upload with an AVIF, about a
+  quarter smaller on test pictures, but that is a second format in the cache
+  and the headers, about twice the encoding time, and 675 MB for one 4096 px
+  copy; the WebP copies of 24 Learn covers, made in a browser, averaged 24% of
+  the upload at 512 px and 62% at 1024 px, which is saving enough. Choosing
   the format from `Accept` would put `Vary: Accept` on the answer, which many
   CDNs either ignore or treat as uncacheable, for a format no current browser
   lacks.
@@ -1105,9 +1111,10 @@ directory per asset:
 
 ```
 cache/images/01J8XQ4Z8K9M2P3R5T7V9X1B3D/
-  <sha256>.w1024.q90.v2s.webp       a lossy 1024 px copy
-  <sha256>.w2048.lossless.v2s.webp  a lossless 2048 px copy
-  <sha256>.w4096.q90.v2s.original   empty: this size is served as the upload
+  <sha256>.w1024.q90.v1.webp       a lossy 1024 px copy
+  <sha256>.w2048.lossless.v1.webp  a lossless 2048 px copy
+  <sha256>.w4096.q90.v1.original   empty: this size is served as the upload
+  <sha256>.w1024.q80.v1s.webp      the same of an AVIF, made by sharp (D121)
 ```
 
 - **Never stale.** A request is resolved against the catalog first, exactly as
@@ -1184,6 +1191,11 @@ somewhere else.
 - The 64 MiB and 50-megapixel ceilings above, checked from the catalog's
   `size` before anything is read and from the decoder's header before pixels
   are allocated (`maxPixels`). A 50-megapixel RGBA frame is 200 MB.
+- An AVIF's own ceiling, 4096 × 3072 (`MaxAvifPixels`, D121). Its decoder
+  holds about 20 MB a megapixel however narrow the copy: one of 48 megapixels,
+  under 1 MB on disk, took the process to 958 MB, and two at once to 1860 MB.
+  Two at this ceiling took 592–704 MB, under the 790 MB of two 48-megapixel
+  PNGs, and it clears a 12-megapixel phone photo. Measured on macOS arm64.
 - At most 2 resizes at once, server-wide (`MediaImageGate.MaxRunning`), and
   at most 64 waiting. The limit follows memory, not cores: one resize can hold
   a 64 MiB upload and a 200 MB frame, and `cores / 2` would let a 16-core
@@ -1198,8 +1210,9 @@ somewhere else.
 
 - `Content-Type: image/webp`, and `Content-Length`, since the copy's size is
   known.
-- `ETag: "<hash>.w<width>.<q90|q80|lossless>.v2s"`. It names the URL's answer, so it
-  is stable even where that answer is the upload itself, and an
+- `ETag: "<hash>.w<width>.<q90|lossless>.v1"`, or for an AVIF where sharp is
+  installed `"<hash>.w<width>.<q80|lossless>.v1s"`. It names the URL's answer,
+  so it is stable even where that answer is the upload itself, and an
   `If-None-Match` is answered `304` from the catalog alone, before the cache is
   opened or anything is resized.
 - `Cache-Control: public, max-age=3600`, as today: the asset can be replaced,
@@ -1313,9 +1326,9 @@ compare silo with record the same two numbers.
 | `core/media/media-image-request.ts` | `MediaImageRequest.parse(query)`: the two parameters, the three refused names, the `400`s |
 | `core/media/media-image-defaults.ts` | The widths, the qualities, the size and pixel ceilings, the encoder version |
 | `core/media/media-image-encoder.ts` | Measures, resizes and decides between the copy and the upload |
-| `core/media/media-image-engine.ts`, `media-image-engines.ts` | The engine interface; the one engine this process uses, and the types it resizes (D121) |
-| `core/media/sharp-image-engine.ts`, `bun-image-engine.ts` | The only classes that call sharp and `Bun.Image`, each mapping its library's errors to "serve the upload" |
-| `core/media/media-image-outcome.ts` | A WebP copy, or the reason the upload is served instead (`type`, `size`, `runtime`, `rejected`, `not-smaller`) |
+| `core/media/media-image-engine.ts`, `media-image-engines.ts` | The engine interface; the engines this process has, and which one a content type goes to (D121) |
+| `core/media/bun-image-engine.ts`, `sharp-image-engine.ts` | The only classes that call `Bun.Image` (JPEG, PNG, WebP) and sharp (AVIF), each with its quality, its pixel ceiling, and its library's errors mapped to "serve the upload" |
+| `core/media/media-image-outcome.ts` | A WebP copy, or the reason the upload is served instead (`type`, `size`, `rejected`, `not-smaller`) |
 | `core/media/media-image-variant.ts`, `media-image-answer.ts` | A copy's name and `ETag`; what the route sends |
 | `core/ports/media-image-cache.ts` | The cache interface |
 | `adapters/cache/fs-media-image-cache.ts` | The directory, its temp-and-rename write, and its sweep |
@@ -1340,28 +1353,54 @@ ceiling or the quality (both fixed constants until someone needs another
 value); a `srcset` beside media fields in entries, which would need an
 opt-in on every entry read to stay backward compatible. Each is additive.
 
-**Two engines (D121).** sharp resizes wherever it is installed, and
-`Bun.Image` where it is not. `Bun.Image` has no AVIF decoder on Linux, which is
-where silo runs; sharp does. sharp is an *optional* dependency because its
-native library cannot live inside the single-file executables: those are
-compiled with `--external sharp`, resize as they did before, and serve an AVIF
-as uploaded with no `srcset`. The Dockerfile resizes an AVIF during the build,
-so an image without a working sharp is never shipped.
+**Two engines (D121).** `Bun.Image` resizes JPEG, PNG and WebP, everywhere, as
+it did before. It has no AVIF decoder on Linux, which is where silo runs, so
+AVIF goes to sharp. sharp is an *optional* dependency because its native library
+cannot live inside the single-file executables: those serve an AVIF as uploaded,
+with no `srcset`. The Dockerfile resizes an AVIF during the build, so an image
+without a working sharp is never shipped, and `silo serve` logs the types it
+resizes and, without sharp, why.
 
-- The choice is made once per process, on first use.
-- The engine is part of a copy's name and `ETag` (`v2s`, `v2b`), so moving an
-  install from one to the other never serves, or `304`s to, the other's answer.
-- Only the JPEG, PNG, WebP and HEIF/AVIF loaders are left on. An upload's type
-  comes from its name (D83), so otherwise an SVG named `.png` would be rendered.
+- **sharp for AVIF only, not for every type it reads.** Given all four it
+  changed what the other three already did: an animated WebP became its first
+  frame standing still, a JPEG with its end missing was no longer resized, a PNG
+  or WebP with an EXIF orientation was turned where its recorded size was not,
+  and a Display P3 picture lost its profile. Every existing copy would also have
+  been made again.
+- The engine tag ends a copy's name and `ETag`: `v1s` for sharp, and plain
+  `v1` for `Bun.Image`, so copies made before this keep their names. An AVIF
+  answered whole also carries that `ETag`; without the tag, installing sharp
+  would `304` browsers and CDNs to the full-size file. The sweep keeps the
+  copies of every engine that is here.
+- **Never in a binary, by a flag rather than by absence.** A compiled
+  `require("sharp")` looks in the working directory's `node_modules`, and would
+  run whatever is there. `tools/build` defines `SILO_COMPILED`, and
+  `SharpImageEngine.load` stops on it first.
+- Only the HEIF/AVIF loader is left on. An upload's type comes from its name
+  (D83), so otherwise an SVG named `.avif` would be rendered.
+- **HEIC and AVIF sequences are refused from the header**, so neither gets a
+  size or a `srcset`. sharp opens a HEIC but cannot decode it, and a sequence's
+  copy would be one still frame.
+- **An error is a refusal only when its text is known** (`Refusals`): sharp's
+  errors carry no code. A refusal is remembered beside the copies for as long as
+  the upload lives, so anything else, running out of memory included, is a
+  logged `500` and the next request tries again. The list came from damaging an
+  AVIF in 460 ways; a sharp upgrade that rewords a message shows up as a `500`,
+  not as a wrong answer that stays.
 - One thread per picture and no libvips cache: the gate rations resizes, and
   copies have a cache of their own.
-- Prebuilt sharp decodes 8-bit AVIF only. A 10-bit one is served as uploaded.
+- **Known limits.** An HDR or wide-colour AVIF that says so only in its header
+  (`nclx`), with no ICC profile, is copied as if it were sRGB, so the copy's
+  colours are wrong; with a profile it is right, since copies keep it. sharp
+  does not report that field, and reading it would mean parsing the file here;
+  none of 24 Learn covers checked has one. And an AVIF cut short still measures,
+  so its `srcset` stands though every URL answers the broken upload.
 
 **The runtime.** `Bun.Image` first ships in Bun 1.3.14, and the docs say 1.3
 or later. CI, the release builds and the Dockerfile already run 1.4.5, so the
 stated minimum becomes 1.4.5 in `README.md`, `apps/admin/README.md`,
 `docs/guides/deployment.mdx` and `docs/quickstart.mdx`. A runtime without
-either engine serves uploads unresized rather than failing.
+`Bun.Image` serves uploads unresized rather than failing.
 
 **Tests.** `test/http/media-images.test.ts`, on the `media-delivery.test.ts`
 pattern (a real service over a temp SQLite store and media directory): the
@@ -1374,7 +1413,8 @@ still on disk; `304` on the variant `ETag`; a `Range` ignored; `download=true`;
 the parameters byte-for-byte as before. `test/core/media-image-request.test.ts`
 for the parser, `test/core/media-image-encoder.test.ts` for each width and
 each fall-back over pictures made in memory (`test/core/support/test-pictures.ts`,
-so no binary fixture is checked in), `test/adapters/fs-media-image-cache.test.ts` for the
+so no binary fixture is checked in), `test/core/sharp-image-engine.test.ts` for
+what sharp's headers and errors mean (D121), `test/adapters/fs-media-image-cache.test.ts` for the
 directory and its sweep. `test/core/media-image-gate.test.ts` for the ceiling, the queue, the `503` and a
 shared resize. `test/core/media-srcset.test.ts` for the field:
 only widths narrower than the upload, then one at its width (under 512, at

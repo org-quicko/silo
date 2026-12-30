@@ -49,7 +49,7 @@ Silo is a small, standards-based headless CMS that runs as one process and lives
 
 ## Architecture
 
-Silo is one TypeScript process on [Bun](https://bun.com), with six runtime dependencies. It needs no database server, no cache, no queue, and no search cluster. SQLite is bundled into the runtime. Media goes to local disk by default. The server hosts its own React admin UI and compiles to a standalone binary that you can place anywhere on your `PATH`.
+Silo is one TypeScript process on [Bun](https://bun.com), with six runtime dependencies and one optional one, sharp, for resizing AVIF images. It needs no database server, no cache, no queue, and no search cluster. SQLite is bundled into the runtime. Media goes to local disk by default. The server hosts its own React admin UI and compiles to a standalone binary that you can place anywhere on your `PATH`.
 
 <Note>
   Two Silo processes over a single data directory are explicitly refused. Each instance needs its own directory and its own port. Running multiple instances on one machine is fine — give each a separate `--data` path.

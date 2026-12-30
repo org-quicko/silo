@@ -1,29 +1,24 @@
 import crypto from "crypto";
 import { MediaImageDefaults } from "./media-image-defaults";
+import type { MediaImageEngine } from "./media-image-engine";
 import { MediaImageEngines } from "./media-image-engines";
 import type { MediaImageSpec } from "./media-image-request";
 
 /**
  * The name of one resized copy of one upload (D120).
  *
- * `<hash>.w<width>.<q90|q80|lossless>.v<encoder><engine>`: the upload's hash, so a
- * replace (D67) is a new name and an old copy is never served again; the
+ * `<hash>.w<width>.<q90|q80|lossless>.v<encoder><engine>`: the upload's hash,
+ * so a replace (D67) is a new name and an old copy is never served again; the
  * width and quality, so each URL has its own; and the encoder version and
- * engine, so a change to how copies are made, installing sharp included,
- * retires every old one. The same text, quoted,
- * is the answer's `ETag`.
+ * engine tag, so a change to how a type's copies are made, installing sharp
+ * included, retires its old ones. The same text, quoted, is the answer's
+ * `ETag`.
  */
 export class MediaImageVariant {
   static of(hash: string, spec: MediaImageSpec, contentType: string): string {
-    const quality = spec.lossless ? "lossless" : `q${MediaImageVariant.quality(contentType)}`;
-    return `${MediaImageVariant.key(hash)}.w${spec.width}.${quality}.${MediaImageVariant.encoder()}`;
-  }
-
-  /** The lossy quality a copy of this type of upload is made at. */
-  static quality(contentType: string): number {
-    return MediaImageEngines.essence(contentType) === "image/avif"
-      ? MediaImageDefaults.AvifQuality
-      : MediaImageDefaults.Quality;
+    const engine = MediaImageEngines.for(contentType);
+    const quality = spec.lossless ? "lossless" : `q${engine?.quality ?? MediaImageDefaults.Quality}`;
+    return `${MediaImageVariant.key(hash)}.w${spec.width}.${quality}.${MediaImageVariant.encoder(engine)}`;
   }
 
   /**
@@ -45,13 +40,14 @@ export class MediaImageVariant {
     return variant.split(".")[0];
   }
 
-  /** Whether a variant name was made by this encoder version and engine. */
+  /** Whether a variant name was made by this encoder version and an engine
+   *  that is here. */
   static current(variant: string): boolean {
-    return variant.endsWith(`.${MediaImageVariant.encoder()}`);
+    return MediaImageEngines.all().some((engine) => variant.endsWith(`.${MediaImageVariant.encoder(engine)}`));
   }
 
-  /** `v2s` with sharp, `v2b` with `Bun.Image`. */
-  private static encoder(): string {
-    return `v${MediaImageDefaults.EncoderVersion}${MediaImageEngines.current()?.tag ?? ""}`;
+  /** `v1` from `Bun.Image`, and for a type with no engine; `v1s` from sharp. */
+  private static encoder(engine: MediaImageEngine | null): string {
+    return `v${MediaImageDefaults.EncoderVersion}${engine?.tag ?? ""}`;
   }
 }

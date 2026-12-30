@@ -1,5 +1,6 @@
 import { deflateSync } from "node:zlib";
 import sharp from "sharp";
+import { SharpImageEngine } from "../../../src/core/media/sharp-image-engine";
 
 /**
  * Pictures made in memory for the image tests, so no binary fixture is
@@ -42,7 +43,34 @@ export class TestPictures {
   /** An AVIF of the same picture. Through sharp: `Bun.Image` cannot write one
    *  on Linux. */
   static async avif(png: Uint8Array, quality = 60): Promise<Uint8Array> {
-    return new Uint8Array(await sharp(png).avif({ quality, effort: 0 }).toBuffer());
+    return TestPictures.sharp(() => sharp(png).avif({ quality, effort: 0 }).toBuffer());
+  }
+
+  /** Runs `task` with every decoder of sharp on. `SharpImageEngine` leaves
+   *  only AVIF's, for the whole process, and loading it again restores that. */
+  static async sharp<T extends object>(task: () => Promise<T>): Promise<T> {
+    sharp.unblock({ operation: ["VipsForeignLoad"] });
+    try {
+      return await task();
+    } finally {
+      SharpImageEngine.load();
+    }
+  }
+
+  /** A small AVIF whose header claims `width` × `height`, as `claiming` is
+   *  for PNG: the size is two numbers in its `ispe` box. */
+  static async claimingAvif(width: number, height: number): Promise<Uint8Array> {
+    const bytes = Buffer.from(await TestPictures.avif(TestPictures.flat(64, 64)));
+    const box = bytes.indexOf("ispe");
+    bytes.writeUInt32BE(width, box + 8);
+    bytes.writeUInt32BE(height, box + 12);
+    return bytes;
+  }
+
+  /** A WebP of two frames. Through sharp: `Bun.Image` cannot write one. */
+  static async animated(width: number, height: number): Promise<Uint8Array> {
+    const frames = [TestPictures.photo(width, height), TestPictures.flat(width, height)];
+    return TestPictures.sharp(() => sharp(frames, { join: { animated: true } }).webp().toBuffer());
   }
 
   /**

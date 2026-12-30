@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { ValidationError } from "@silo/shared/validation-error";
+import { BunImageEngine } from "../../src/core/media/bun-image-engine";
 import { MediaImageDefaults } from "../../src/core/media/media-image-defaults";
 import { MediaImageEngines } from "../../src/core/media/media-image-engines";
 import { MediaImageRequest } from "../../src/core/media/media-image-request";
+import { SharpImageEngine } from "../../src/core/media/sharp-image-engine";
 
 /** The `400` a request should get, or a failure naming what it got instead. */
 function refusal(query: Record<string, string>): ValidationError {
@@ -84,16 +86,25 @@ describe("MediaImageRequest", () => {
   });
 });
 
-describe("MediaImageEngines.resizable", () => {
-  test("JPEG, PNG, WebP and AVIF can be resized, whatever the case or parameters", () => {
-    for (const type of ["image/jpeg", "image/png", "image/webp", "image/avif", "IMAGE/PNG", "image/jpeg; charset=binary"]) {
-      expect(MediaImageEngines.resizable(type)).toBe(true);
+describe("MediaImageEngines.for", () => {
+  test("JPEG, PNG and WebP go to Bun.Image, whatever the case or parameters", () => {
+    for (const type of ["image/jpeg", "image/png", "image/webp", "IMAGE/PNG", "image/jpeg; charset=binary"]) {
+      expect(MediaImageEngines.for(type)).toBeInstanceOf(BunImageEngine);
     }
+  });
+
+  test("only AVIF goes to sharp", () => {
+    expect(MediaImageEngines.for("image/avif")).toBeInstanceOf(SharpImageEngine);
+    expect(MediaImageEngines.for("image/avif")!.types).toEqual(["image/avif"]);
+  });
+
+  test("the start log names every type, and no reason while sharp is here", () => {
+    expect(MediaImageEngines.summary()).toEqual({ types: "image/jpeg image/png image/webp image/avif" });
   });
 
   test("every other type is served as uploaded", () => {
     for (const type of ["image/gif", "image/svg+xml", "image/heic", "video/mp4", "application/pdf", ""]) {
-      expect(MediaImageEngines.resizable(type)).toBe(false);
+      expect(MediaImageEngines.for(type)).toBeNull();
     }
   });
 });

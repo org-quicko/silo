@@ -26,7 +26,7 @@ describe("FsMediaImageCache", () => {
 
   /** `count` variant names of the current upload "hash". */
   const names = (count: number) =>
-    ["q90", "lossless"].flatMap((quality) => MediaImageDefaults.Widths.map((width) => `hash.w${width}.${quality}.v2s`)).slice(0, count);
+    ["q90", "lossless"].flatMap((quality) => MediaImageDefaults.Widths.map((width) => `hash.w${width}.${quality}.v1`)).slice(0, count);
 
   const other = "01OTHERASSET";
 
@@ -98,6 +98,15 @@ describe("FsMediaImageCache", () => {
     expect(result.removed).toBe(3);
     expect(await cache.read(asset, current)).not.toBeNull();
     expect(await fs.readdir(root)).toEqual([asset]);
+  });
+
+  test("the sweep keeps every engine's copies, and drops those of one that is not here", async () => {
+    const kept = [MediaImageVariant.of("hash", lossy, "image/png"), MediaImageVariant.of("hash", lossy, "image/avif")];
+    expect(kept).toEqual(["hash.w1024.q90.v1", "hash.w1024.q80.v1s"]);
+    for (const variant of [...kept, "hash.w1024.q90.v1x"]) await cache.write(asset, variant, new Uint8Array([1]));
+
+    expect((await cache.sweep(new Map([[asset, "hash"]]))).removed).toBe(1);
+    for (const variant of kept) expect(await cache.read(asset, variant)).not.toBeNull();
   });
 
   test("a write that does not fit removes the least recently used copies first", async () => {

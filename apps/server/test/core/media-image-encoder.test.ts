@@ -1,11 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import sharp from "sharp";
-import { BunImageEngine } from "../../src/core/media/bun-image-engine";
 import { MediaImageDefaults } from "../../src/core/media/media-image-defaults";
 import { MediaImageEncoder } from "../../src/core/media/media-image-encoder";
-import { MediaImageEngines } from "../../src/core/media/media-image-engines";
 import type { MediaImageOutcome } from "../../src/core/media/media-image-outcome";
-import { SharpImageEngine } from "../../src/core/media/sharp-image-engine";
 import { TestPictures } from "./support/test-pictures";
 
 const lossy = (width: number) => ({ width, lossless: false });
@@ -73,6 +70,12 @@ describe("MediaImageEncoder", () => {
     }
   });
 
+  test("an animated WebP is served as uploaded, so it still moves", async () => {
+    const upload = await TestPictures.animated(900, 600);
+    expect((await TestPictures.sharp(() => sharp(upload, { animated: true }).metadata())).pages).toBe(2);
+    expect(await MediaImageEncoder.encode(upload, "image/webp", lossy(512))).toEqual({ kind: "upload", reason: "rejected" });
+  });
+
   test("an upload over the byte ceiling is not decoded", async () => {
     const huge = new Uint8Array(MediaImageDefaults.MaxSourceBytes + 1);
     expect(await MediaImageEncoder.encode(huge, "image/png", lossy(512))).toEqual({ kind: "upload", reason: "size" });
@@ -121,7 +124,7 @@ describe("MediaImageEncoder", () => {
     });
   });
 
-  // ---- AVIF, and the engine without it (D121) ----
+  // ---- AVIF (D121) ----
 
   test("an AVIF becomes a narrower WebP", async () => {
     const upload = await TestPictures.avif(TestPictures.photo(900, 600));
@@ -133,8 +136,26 @@ describe("MediaImageEncoder", () => {
     const clear = { width: 600, height: 400, channels: 4 as const, background: { r: 0, g: 0, b: 0, alpha: 0 } };
     const upload = new Uint8Array(await sharp({ create: clear }).avif().toBuffer());
     const outcome = await MediaImageEncoder.encode(upload, "image/avif", lossy(512));
-    const { data } = await sharp(copyOf(outcome)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    expect(data[3]).toBe(0);
+    const pixels = await TestPictures.sharp(() => sharp(copyOf(outcome)).ensureAlpha().raw().toBuffer());
+    expect(pixels[3]).toBe(0);
+  });
+
+  test("an AVIF keeps its colour profile", async () => {
+    const picture = TestPictures.photo(600, 400);
+    const wide = await TestPictures.sharp(() => sharp(picture).withIccProfile("p3").avif({ effort: 0 }).toBuffer());
+    const outcome = await MediaImageEncoder.encode(wide, "image/avif", lossy(512));
+    expect((await TestPictures.sharp(() => sharp(copyOf(outcome)).metadata())).icc).toBeDefined();
+  });
+
+  test("a 10-bit AVIF is resized", async () => {
+    const picture = TestPictures.photo(600, 400);
+    const deep = await TestPictures.sharp(() => sharp(picture).avif({ effort: 0, bitdepth: 10 }).toBuffer());
+    expect(await MediaImageEncoder.encode(deep, "image/avif", lossy(512))).toMatchObject({ kind: "copy", width: 512 });
+  });
+
+  test("an AVIF claiming more pixels than its own ceiling is refused before decoding", async () => {
+    const claim = await TestPictures.claimingAvif(4096, 3073);
+    expect(await MediaImageEncoder.encode(claim, "image/avif", lossy(512))).toEqual({ kind: "upload", reason: "size" });
   });
 
   test("a truncated AVIF is served as uploaded", async () => {
@@ -150,22 +171,8 @@ describe("MediaImageEncoder", () => {
     }
   });
 
-  test("sharp is the engine wherever it is installed", () => {
-    expect(MediaImageEngines.current()).toBeInstanceOf(SharpImageEngine);
-  });
-
-  test("without sharp, the other types still resize and an AVIF is served as uploaded", async () => {
-    const engine = new BunImageEngine();
-    const outcome = await MediaImageEncoder.encode(photo, "image/png", lossy(512), engine);
-    expect(outcome).toMatchObject({ kind: "copy", width: 512 });
-    const avif = await TestPictures.avif(TestPictures.photo(600, 400));
-    expect(await MediaImageEncoder.encode(avif, "image/avif", lossy(512), engine)).toEqual({ kind: "upload", reason: "type" });
-    const garbage = new TextEncoder().encode("not a picture at all");
-    expect(await MediaImageEncoder.encode(garbage, "image/png", lossy(512), engine)).toEqual({ kind: "upload", reason: "rejected" });
-    expect(await MediaImageEncoder.encode(TestPictures.claiming(10_000, 10_000), "image/png", lossy(512), engine)).toEqual({ kind: "upload", reason: "size" });
-  });
-
-  test("with no engine at all, every upload is served as it is", async () => {
-    expect(await MediaImageEncoder.encode(photo, "image/png", lossy(512), null)).toEqual({ kind: "upload", reason: "runtime" });
+  test("without an engine for its type, as an AVIF is without sharp, an upload is served as it is", async () => {
+    const upload = await TestPictures.avif(TestPictures.photo(600, 400));
+    expect(await MediaImageEncoder.encode(upload, "image/avif", lossy(512), null)).toEqual({ kind: "upload", reason: "type" });
   });
 });

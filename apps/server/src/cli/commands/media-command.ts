@@ -18,9 +18,10 @@ import { SiloService } from "../../core/services/silo-service";
  * run — an old key still resolves — so it is an optimisation an operator
  * chooses, not a migration an upgrade forces.
  *
- * `measure` is the other one-off: it records the width and height of JPEG, PNG
- * and WebP assets stored before D120, which is what gives them a `srcset`.
- * Until it runs they are served as before, just without one.
+ * `measure` is the other one-off: it records the width and height of pictures
+ * stored before silo could read their type (JPEG, PNG and WebP since D120, AVIF
+ * since D121), which is what gives them a `srcset`. Until it runs they are
+ * served as before, just without one.
  */
 export class MediaCommand {
   static async run(

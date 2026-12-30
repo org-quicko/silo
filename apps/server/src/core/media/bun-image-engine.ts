@@ -1,16 +1,19 @@
 import { MediaImageDefaults } from "./media-image-defaults";
-import type { MediaImageEngine, MediaImageTarget } from "./media-image-engine";
+import type { MediaImageEngine } from "./media-image-engine";
 import type { MediaImageSize } from "./media-image-measure";
 import type { MediaImageFallback } from "./media-image-outcome";
+import type { MediaImageSpec } from "./media-image-request";
 
 /**
- * The one class that calls `Bun.Image`: the engine where sharp is not
- * installed, as in the single-file binaries (D121). It cannot decode AVIF on
- * Linux, so it does not offer to anywhere.
+ * The one class that calls `Bun.Image`: the engine for JPEG, PNG and WebP. It
+ * cannot decode AVIF on Linux, so it does not offer to anywhere (D121).
  */
 export class BunImageEngine implements MediaImageEngine {
-  readonly tag = "b";
+  /** Empty, so the copies made before there were two engines keep their names. */
+  readonly tag = "";
   readonly types: readonly string[] = ["image/jpeg", "image/png", "image/webp"];
+  readonly quality = MediaImageDefaults.Quality;
+  readonly maxPixels = MediaImageDefaults.MaxSourcePixels;
 
   /** `Bun.Image` codes that mean "these bytes cannot be resized here". Any
    *  other code, `ERR_INVALID_STATE` included, is a bug. */
@@ -28,14 +31,14 @@ export class BunImageEngine implements MediaImageEngine {
   }
 
   async measure(upload: Uint8Array): Promise<MediaImageSize> {
-    const { width, height } = await BunImageEngine.open(upload).metadata();
+    const { width, height } = await this.open(upload).metadata();
     return { width, height };
   }
 
-  async webp(upload: Uint8Array, target: MediaImageTarget): Promise<MediaImageSize & { bytes: Uint8Array }> {
-    const image = BunImageEngine.open(upload)
-      .resize(target.width, undefined, { withoutEnlargement: true })
-      .webp(target.lossless ? { lossless: true } : { quality: target.quality });
+  async webp(upload: Uint8Array, spec: MediaImageSpec): Promise<MediaImageSize & { bytes: Uint8Array }> {
+    const image = this.open(upload)
+      .resize(spec.width, undefined, { withoutEnlargement: true })
+      .webp(spec.lossless ? { lossless: true } : { quality: this.quality });
     const bytes = await image.bytes();
     return { bytes, width: image.width, height: image.height };
   }
@@ -45,7 +48,7 @@ export class BunImageEngine implements MediaImageEngine {
     return typeof code === "string" ? BunImageEngine.Refusals[code] : undefined;
   }
 
-  private static open(upload: Uint8Array) {
-    return new Bun.Image(upload, { maxPixels: MediaImageDefaults.MaxSourcePixels });
+  private open(upload: Uint8Array) {
+    return new Bun.Image(upload, { maxPixels: this.maxPixels });
   }
 }
