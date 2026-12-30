@@ -50,6 +50,11 @@ needs; **Small**, **Medium** and **Large** always load one copy 512, 1024 or 204
 wider than the original; **Full** loads the original file. **Lossless** still compresses the copy
 but loses no detail, so it is larger than the default.
 
+**Image Sizes** (Auto only) tells the browser how wide the picture shows, which decides the copy it
+takes, for example `(min-width: 1200px) 600px, 100vw`. Left empty, a lazy image uses `auto, 100vw`
+(the drawn width) and an eager one `100vw`, which can pick a larger copy than a small cover needs:
+set it for eager images that don't fill the screen.
+
 ### Use it in the CMS
 
 1. Add a plain text field to the collection, for example `Cover`.
@@ -58,9 +63,12 @@ but loses no detail, so it is larger than the default.
 3. On the collection's page, add a Silo Media layer and connect its **Silo URL** control to the
    field.
 
-**Resolution** and **Lossless** can be set on the layer or connected to CMS fields of their own,
-so each item can have its own. A CMS field holds only the URL, so **Auto** shows these images
-whole; Small, Medium and Large load a smaller copy.
+**Resolution**, **Lossless** and **Image Sizes** can be set on the layer or connected to CMS
+fields of their own, so each item can have its own. A CMS field holds only the URL, so with
+**Auto** the component builds 512, 1024 and 2048px wide copies from it, for a Silo image link
+(`…/media/<id>`). Silo doesn't enlarge, so a smaller original answers each as itself. Links to a
+bucket (Amazon S3, Cloudflare R2 and the like), other sites and videos load as before.
+Update the plugin's component by opening the plugin once in the project (version 4 or later).
 
 ### When something goes wrong
 
@@ -87,8 +95,10 @@ is shown once; send it to the person privately.
 ## Not supported yet
 
 - **SVG**: Silo refuses SVG uploads by default. The plugin says so instead of uploading.
-- **Auto resolution for CMS images**: a CMS field holds only the URL, so the plugin can't add
-  Silo's sizes to it. Use a fixed **Resolution** for those; see **Use it in the CMS**.
+- **Exact labels for CMS images**: from a URL alone the component doesn't know the original's
+  width, so it labels its copies 512w, 1024w and 2048w. A browser never gets more than the
+  original, but it may take a larger label than the picture needs. Images placed with the plugin
+  keep Silo's exact sizes.
 
 ## Developing
 
