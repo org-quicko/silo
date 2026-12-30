@@ -4,6 +4,18 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **Silo Media sizes CMS images (component version 4, 2026-12-30).** With Resolution Auto and no saved
+  sizes for the URL, the Framer component builds a `srcset` of `?w=512`, `1024`
+  and `2048` copies from a Silo `/media/<id>` link, so images from CMS fields
+  stop loading at full size. Each label is the width asked for, since a URL
+  does not say how wide the original is. Bucket hosts, other URLs, URLs that
+  already carry `w` and videos are untouched; saved sizes and Lossless work as
+  before. `sizes` stays `auto, 100vw` for lazy images and `100vw` for eager ones: an
+  eager image loads before layout, and resizing `sizes` afterwards would fetch it twice.
+  Projects get version 4
+  the next time someone opens the plugin in them (`ensureSiloMediaComponent`
+  replaces a file whose version is lower).
+
 - **Archives are read and written with tar 8 (2026-12-30).** An error thrown in
   an extraction's filter now stops it, so `ArchiveExtractor` calls `tar.x`
   instead of driving an `Unpack` by hand. The two `[transfer]` ceilings, the

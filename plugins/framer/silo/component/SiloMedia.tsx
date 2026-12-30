@@ -1,7 +1,7 @@
 // Silo Media: shows an image or video stored in Silo.
 // Added and kept up to date by the Silo plugin. Changes made here are replaced when the plugin
 // updates this file, so change the plugin's copy instead.
-// silo-media-version: 3
+// silo-media-version: 4
 import { addPropertyControls, ControlType, RenderTarget } from "framer"
 import { useState, type CSSProperties } from "react"
 
@@ -50,18 +50,9 @@ export default function SiloMedia(props: Props) {
         src && resolution !== "auto" && resolution !== "full"
             ? withQuery(src, resolution, lossless)
             : src
-    const srcset =
-        resolution === "auto" && ownSrcset && lossless
-            ? ownSrcset
-                  .split(",")
-                  .map((candidate) => {
-                      const [url, label] = candidate.trim().split(/\s+/)
-                      return `${url}&lossless=true ${label}`
-                  })
-                  .join(", ")
-            : resolution === "auto"
-              ? ownSrcset
-              : ""
+    // Auto: the plugin's saved sizes when they belong to this URL, otherwise sizes built from the
+    // URL itself, which is all a CMS field holds.
+    const srcset = resolution === "auto" && kind === "image" ? autoSrcset(src, ownSrcset, lossless) : ""
     // The file can be deleted or moved out of Silo after it's placed. Remember which URL failed so
     // picking another file clears the error.
     const [failedSrc, setFailedSrc] = useState("")
@@ -113,7 +104,10 @@ export default function SiloMedia(props: Props) {
         <img
             src={imageSrc}
             srcSet={srcset || undefined}
-            // "auto" lets the browser use the layer's drawn width, for lazy images only.
+            // "auto" lets the browser use the layer's drawn width, for lazy images only. An eager
+            // image is fetched before the page has a layout, so only "100vw" is safe: it can pick
+            // a larger copy than needed, never a smaller one, and measuring afterwards would
+            // download the picture twice.
             sizes={srcset ? (loading === "lazy" ? "auto, 100vw" : "100vw") : undefined}
             alt={alt}
             loading={loading}
@@ -146,6 +140,48 @@ SiloMedia.defaultProps = {
 function withQuery(url: string, width: string, lossless: boolean): string {
     const query = `w=${width}${lossless ? "&lossless=true" : ""}`
     return `${url}${url.includes("?") ? "&" : "?"}${query}`
+}
+
+/** The widths Silo resizes to. It answers any other `w` with an error. */
+const BUILT_WIDTHS = [512, 1024, 2048]
+
+/** Silo's own `/media/<id>` route; the id is a ULID. A path prefix in front of it is allowed. */
+const SILO_ROUTE = /\/media\/[0-9A-Za-z]{26}$/
+
+/** Object stores answer a file as it is, whatever `w` says, so they get no sizes. */
+const OBJECT_STORE_HOST = /(^|\.)(amazonaws\.com|r2\.cloudflarestorage\.com|storage\.googleapis\.com|digitaloceanspaces\.com|backblazeb2\.com)$/
+
+function isSiloRoute(url: string): boolean {
+    try {
+        const { pathname, hostname, search, hash } = new URL(url)
+        return SILO_ROUTE.test(pathname) && !OBJECT_STORE_HOST.test(hostname) && !hash && !/[?&]w=/.test(search)
+    } catch {
+        return false
+    }
+}
+
+/**
+ * The `srcset` for "auto". The sizes the plugin saved win when they belong to this URL. Without
+ * them, a Silo image URL gets 512, 1024 and 2048 wide copies built from it. The width of the
+ * original is unknown here, so each label is the width asked for: Silo never enlarges, so a
+ * smaller original answers each candidate as itself, and the browser, which only picks the
+ * smallest label that covers what it needs, never fetches more than the original. Any other URL
+ * gets none and loads as before.
+ */
+function autoSrcset(src: string, saved: string, lossless: boolean): string {
+    if (saved) {
+        return lossless
+            ? saved
+                  .split(",")
+                  .map((candidate) => {
+                      const [url, label] = candidate.trim().split(/\s+/)
+                      return `${url}&lossless=true ${label}`
+                  })
+                  .join(", ")
+            : saved
+    }
+    if (!isSiloRoute(src)) return ""
+    return BUILT_WIDTHS.map((width) => `${withQuery(src, String(width), lossless)} ${width}w`).join(", ")
 }
 
 const placeholder: CSSProperties = {
