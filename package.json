@@ -24,11 +24,10 @@
     "@codemirror/view": "6.43.10"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/node": "^20.19.43",
-    "@types/tar": "^6.1.13",
     "concurrently": "^10.1.0",
-    "tar": "^7.5.24",
-    "typescript": "^7.0.2"
+    "tar": "^8.2.3",
+    "typescript": "^7.1.2"
   }
 }

@@ -38,11 +38,11 @@ export class PackageExtractor {
    * has no business in a plugin directory.
    *
    * The violation is **recorded and thrown afterwards**, never thrown out of
-   * `onentry`. Throwing from the callback escapes into tar's stream, which
-   * settles neither way: the archive that most needs refusing would instead
-   * hang the command that was refusing it. Anything after the first violation
-   * is skipped rather than examined — the answer is already no, and the point
-   * of the walk is to reach the throw, not to inventory the attack.
+   * `onentry`. tar 7 settled neither way when the callback threw, so the
+   * archive that most needs refusing hung the command that was refusing it;
+   * tar 8 rejects, and this walk depends on neither. Anything after the first
+   * violation is skipped rather than examined — the answer is already no, and
+   * the point of the walk is to reach the throw, not to inventory the attack.
    */
   private static async assertSafe(tarball: string, what: string): Promise<void> {
     let entries = 0;
