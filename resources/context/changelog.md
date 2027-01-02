@@ -4,6 +4,18 @@
 > The *current* state is [CONTEXT.md](../../CONTEXT.md); this is how it got
 > there.
 
+- **Silo Media lazy images keep `sizes="auto"` on the published site (component
+  version 5, 2026-12-30).** Framer's prerender writes a breakpoint condition in
+  front of every `sizes` value, and `auto` only counts as the first entry, so
+  on the live site lazy thumbnails drawn 76px wide loaded the 2048 copy. A lazy
+  image with a srcset now leaves its `src`, `srcset` and `sizes` out of the
+  prerender and sets them once the page is live, so React writes `sizes` itself
+  and the browser makes one request at the drawn width (512 for a 76px
+  thumbnail). A `noscript` copy keeps the picture for readers without scripts.
+  Eager images are unchanged, and `100vw` survives the rewrite. Tested by
+  rendering the component on the server, applying the live rewrite, and
+  hydrating it in Chromium at 1x, 2x and 3x.
+
 - **Silo Media sizes CMS images (component version 4, 2026-12-30).** With Resolution Auto and no saved
   sizes for the URL, the Framer component builds a `srcset` of `?w=512`, `1024`
   and `2048` copies from a Silo `/media/<id>` link, so images from CMS fields

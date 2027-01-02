@@ -55,6 +55,10 @@ drawn width, where the browser supports `sizes="auto"`. An eager image is fetche
 is laid out, so it assumes it fills the screen (`100vw`): that can pick a larger copy than a
 small cover needs, never a smaller one.
 
+A lazy image appears once the page has loaded its scripts, not in the prerendered HTML (a `noscript`
+copy covers readers without scripts). Framer's prerender would otherwise rewrite `sizes` and
+stop `auto` from working.
+
 ### Use it in the CMS
 
 1. Add a plain text field to the collection, for example `Cover`.

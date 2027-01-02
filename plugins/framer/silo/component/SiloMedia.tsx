@@ -1,9 +1,9 @@
 // Silo Media: shows an image or video stored in Silo.
 // Added and kept up to date by the Silo plugin. Changes made here are replaced when the plugin
 // updates this file, so change the plugin's copy instead.
-// silo-media-version: 4
+// silo-media-version: 5
 import { addPropertyControls, ControlType, RenderTarget } from "framer"
-import { useState, type CSSProperties } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 
 type Kind = "image" | "video"
 type Fit = "cover" | "contain" | "fill"
@@ -57,6 +57,14 @@ export default function SiloMedia(props: Props) {
     // picking another file clears the error.
     const [failedSrc, setFailedSrc] = useState("")
     const onCanvas = RenderTarget.current() === RenderTarget.canvas
+    // Framer's prerender puts a breakpoint condition in front of every `sizes` it writes, and
+    // `auto` only counts as the first entry, so a prerendered lazy image would ignore it and load
+    // the largest copy. A lazy image with sizes therefore leaves its picture out of the prerender
+    // and adds it once the page is live, with `sizes` set by React: one request, at the drawn
+    // width. The server and the first client render are the same, so nothing mismatches.
+    const [live, setLive] = useState(false)
+    useEffect(() => setLive(true), [])
+    const waiting = Boolean(srcset) && loading === "lazy" && !live
 
     const box: CSSProperties = {
         width: "100%",
@@ -100,22 +108,40 @@ export default function SiloMedia(props: Props) {
         )
     }
 
-    return (
+    const image = (
         <img
-            src={imageSrc}
-            srcSet={srcset || undefined}
+            src={waiting ? undefined : imageSrc}
+            srcSet={waiting ? undefined : srcset || undefined}
             // "auto" lets the browser use the layer's drawn width, for lazy images only. An eager
             // image is fetched before the page has a layout, so only "100vw" is safe: it can pick
             // a larger copy than needed, never a smaller one, and measuring afterwards would
             // download the picture twice.
-            sizes={srcset ? (loading === "lazy" ? "auto, 100vw" : "100vw") : undefined}
+            sizes={srcset && !waiting ? (loading === "lazy" ? "auto, 100vw" : "100vw") : undefined}
             alt={alt}
             loading={loading}
             decoding="async"
             draggable={false}
             onError={() => setFailedSrc(src)}
-            style={box}
+            style={waiting ? { ...box, visibility: "hidden" } : box}
         />
+    )
+    if (!waiting) return image
+    // Without scripts the page never goes live, so give those readers the picture as it was.
+    return (
+        <>
+            {image}
+            <noscript>
+                <img
+                    src={imageSrc}
+                    srcSet={srcset}
+                    sizes="100vw"
+                    alt={alt}
+                    loading="lazy"
+                    decoding="async"
+                    style={box}
+                />
+            </noscript>
+        </>
     )
 }
 
